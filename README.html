@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TIDAL Browser — for Lyrion Music Server</title>
+<style>
+  :root {
+    --brand: #cf7a55;
+    --brand-dark: #322e36;
+    --accent: #e08d66;
+    --accent-ink: #1e1b21;
+    --ink: #1c1c28;
+    --muted: #5b5b6b;
+    --line: #e4e4ec;
+    --bg: #f7f7fa;
+    --card: #ffffff;
+    --code-bg: #f2efee;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: #a9522d; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  header.hero {
+    background: linear-gradient(135deg, #4a434f 0%, #232026 100%);
+    color: #fff;
+    padding: 56px 24px 48px;
+    text-align: center;
+  }
+  header.hero h1 { margin: 0 0 10px; font-size: 2.1rem; letter-spacing: -0.01em; }
+  header.hero .logo { width: 96px; height: auto; display: block; margin: 0 auto 14px; }
+  header.hero p.tagline { margin: 0 auto; max-width: 660px; color: #ded9e2; font-size: 1.08rem; }
+  header.hero p.tagline a { color: var(--accent); }
+  .badges { margin-top: 22px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .badge {
+    display: inline-block; padding: 5px 13px; border-radius: 999px;
+    font-size: 0.82rem; font-weight: 600;
+    background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.26);
+  }
+  .badge.accent { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .hero-actions { margin-top: 26px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn { display: inline-block; padding: 11px 22px; border-radius: 8px; font-weight: 600; font-size: 0.95rem; }
+  .btn-primary { background: var(--accent); color: var(--accent-ink); }
+  .btn-primary:hover { text-decoration: none; filter: brightness(1.04); }
+  .btn-ghost { background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(255,255,255,0.32); }
+  .btn-ghost:hover { text-decoration: none; background: rgba(255,255,255,0.20); }
+
+  main { max-width: 880px; margin: 0 auto; padding: 8px 24px 64px; }
+  section { margin-top: 44px; }
+  h2 {
+    font-size: 1.45rem; margin: 0 0 6px; padding-bottom: 8px;
+    border-bottom: 3px solid var(--brand); display: inline-block;
+  }
+  h3 { font-size: 1.12rem; margin: 26px 0 6px; color: var(--brand-dark); }
+  p { margin: 10px 0; }
+  ul, ol { padding-left: 24px; }
+  li { margin: 5px 0; }
+  li > ul, li > ol { margin-top: 5px; }
+  li > p { margin: 8px 0; }
+
+  table {
+    width: 100%; border-collapse: collapse; margin: 14px 0;
+    background: var(--card); border-radius: 10px; overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06); font-size: 0.95rem;
+  }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--brand-dark); color: #fff; font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  tr:nth-child(even) td { background: #fbfafa; }
+  td strong { color: var(--brand-dark); }
+
+  code {
+    background: var(--code-bg); padding: 2px 6px; border-radius: 5px;
+    font-family: "SF Mono", SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em;
+  }
+  .shots { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  .shots a { max-width: 100%; line-height: 0; }
+  .shots img { max-width: 100%; height: auto; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.22); }
+  pre {
+    background: var(--brand-dark); color: #f6f1ee; padding: 16px 18px;
+    border-radius: 10px; overflow-x: auto; font-size: 0.9rem;
+  }
+  pre code { background: none; padding: 0; color: inherit; }
+
+  blockquote {
+    margin: 14px 0; padding: 12px 18px; background: #fbf3ef;
+    border-left: 4px solid var(--brand); border-radius: 0 8px 8px 0; color: var(--muted);
+  }
+  blockquote p { margin: 0; }
+
+  .feature-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 16px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .card h4 { margin: 0 0 6px; font-size: 1rem; color: var(--brand-dark); }
+  .card p { margin: 0; font-size: 0.9rem; color: var(--muted); }
+
+  footer {
+    text-align: center; color: var(--muted); font-size: 0.88rem;
+    padding: 32px 24px 48px; border-top: 1px solid var(--line); margin-top: 48px;
+  }
+  @media (max-width: 600px) {
+    header.hero h1 { font-size: 1.6rem; }
+    main { padding: 8px 16px 48px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <svg class="logo" fill="#fff" aria-hidden="true" width="24" height="24" version="1.1" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="m12.012 5-4.004 4.004-4.004-4.004-4.004 4.004 4.004 4.004 4.004-4.004 4.004 4.004 4.004-4.004zm4.03 4.004 3.979-3.979 3.979 3.979-3.979 3.979zM8.81 14.60h6.40v1.25h-6.40zM9.91 16.80h4.20v1.25h-4.20zM11.01 19.00h2.00v1.25h-2.00z" fill="#fff"/></svg>
+  <h1>TIDAL Browser — for Lyrion Music Server</h1>
+  <p class="tagline">A more modern Material interface for the TIDAL streaming service plugin.</p>
+  <div class="badges">
+    <span class="badge accent">v0.1.12</span>
+    <span class="badge">Needs the TIDAL plugin</span>
+    <span class="badge">Material Skin 6.5.1+</span>
+  </div>
+  <div class="hero-actions">
+    <a class="btn btn-primary" href="TidalBrowser.zip">Download latest</a>
+    <a class="btn btn-ghost" href="#installation">Installation</a>
+  </div>
+</header>
+
+<main>
+<section class="intro">
+<p><strong>The TIDAL plugin is needed for it to work.</strong> TIDAL Browser is a UI interface to it only: the TIDAL plugin does the signing in and the playing.</p>
+</section>
+<section id="features">
+<h2>Features</h2>
+<div class="feature-cards">
+<div class="card"><h4>Home</h4><p>For You and Staff Picks, with your mixes and suggested new albums first</p></div>
+<div class="card"><h4>Explore</h4><p>Genres, moods, and TIDAL's New, Recommended, Top 20 and Exclusive</p></div>
+<div class="card"><h4>Collection</h4><p>Your saved mixes, playlists, albums, songs and artists</p></div>
+<div class="card"><h4>Album pages</h4><p>Cover, facts and tracks, with the review where TIDAL has one</p></div>
+<div class="card"><h4>Artist pages</h4><p>Photo, biography, top tracks, releases and similar artists</p></div>
+<div class="card"><h4>Search</h4><p>TIDAL's top hit, then playlists, artists, albums and songs</p></div>
+<div class="card"><h4>Lists your way</h4><p>Sort, search within, grid or list, with each section's sort remembered</p></div>
+<div class="card"><h4>Play</h4><p>Play, shuffle, append or play next, from Material's own menus</p></div>
+<div class="card"><h4>TIDAL favourites</h4><p>Add or remove an album, artist, playlist or song from its menu</p></div>
+<div class="card"><h4>Home shelves</h4><p>New albums for you, My Mix and Moods for Material's Home screen</p></div>
+<div class="card"><h4>Any screen</h4><p>Desktop, tablet and phone, in your Material theme</p></div>
+</div>
+</section>
+<section id="the-pages">
+<h2>The pages</h2>
+<h3 id="home">Home</h3>
+<p>Your mixes, new albums picked for you and the rest of TIDAL's own rows. <strong>For You</strong> and <strong>Staff Picks</strong> are in the dropdown at the left.</p>
+<p class="shots"><a href="docs/images/desktop-home.jpg"><img src="docs/images/desktop-home.jpg" width="832" alt="Home on a desktop, with rows of mixes and suggested new albums" loading="lazy"></a></p>
+<p class="shots"><a href="docs/images/desktop-home-menu.jpg"><img src="docs/images/desktop-home-menu.jpg" width="408" alt="The dropdown of Home, with For You and Staff Picks" loading="lazy"></a> <a href="docs/images/desktop-staff-picks.jpg"><img src="docs/images/desktop-staff-picks.jpg" width="408" alt="Staff Picks: The Hits and New Tracks" loading="lazy"></a></p>
+<h3 id="explore">Explore</h3>
+<p>Genres, moods, and TIDAL's New, Recommended, Top 20 and Exclusive. A genre opens its own page of playlists, albums and songs.</p>
+<p class="shots"><a href="docs/images/desktop-explore.jpg"><img src="docs/images/desktop-explore.jpg" width="408" alt="Explore, with rows of genres and moods" loading="lazy"></a> <a href="docs/images/desktop-genre.jpg"><img src="docs/images/desktop-genre.jpg" width="408" alt="The Pop page: playlists, albums and songs" loading="lazy"></a></p>
+<h3 id="collection">Collection</h3>
+<p>The mixes, playlists, albums, songs and artists you have saved in TIDAL.</p>
+<p class="shots"><a href="docs/images/desktop-collection.jpg"><img src="docs/images/desktop-collection.jpg" width="832" alt="Collection, with a saved mix and a saved album" loading="lazy"></a></p>
+<h3 id="lists">Lists</h3>
+<p><strong>More</strong> opens the whole list. Its tools are in the ⋮ menu: search within, sort, and grid or list. The sort you pick is remembered for each section.</p>
+<p class="shots"><a href="docs/images/desktop-list-tools.jpg"><img src="docs/images/desktop-list-tools.jpg" width="408" alt="The menu of a list: Search within, Sort and Toggle view" loading="lazy"></a> <a href="docs/images/desktop-list-sort.jpg"><img src="docs/images/desktop-list-sort.jpg" width="408" alt="The sort choices: TIDAL order, alphabetically, or by artist and album" loading="lazy"></a></p>
+<p class="shots"><a href="docs/images/desktop-list-within.jpg"><img src="docs/images/desktop-list-within.jpg" width="408" alt="New Albums narrowed by a search within the list" loading="lazy"></a> <a href="docs/images/desktop-list-rows.jpg"><img src="docs/images/desktop-list-rows.jpg" width="408" alt="New Albums as a list of rows" loading="lazy"></a></p>
+<h3 id="albums">Albums</h3>
+<p>Play, append or play next from under the cover. The info button opens the review, and the ⋮ menu holds the rest, TIDAL favourites included.</p>
+<p class="shots"><a href="docs/images/desktop-album.jpg"><img src="docs/images/desktop-album.jpg" width="408" alt="An album page: cover, play buttons, facts and tracks" loading="lazy"></a> <a href="docs/images/desktop-review.jpg"><img src="docs/images/desktop-review.jpg" width="408" alt="The album review" loading="lazy"></a></p>
+<p class="shots"><a href="docs/images/desktop-album-menu.jpg"><img src="docs/images/desktop-album-menu.jpg" width="408" alt="The album menu, with Add to TIDAL favorites near the end" loading="lazy"></a></p>
+<h3 id="artists">Artists</h3>
+<p>Top tracks, albums, singles and EPs, with the biography and similar artists behind the info button.</p>
+<p class="shots"><a href="docs/images/desktop-artist.jpg"><img src="docs/images/desktop-artist.jpg" width="408" alt="An artist page" loading="lazy"></a> <a href="docs/images/desktop-biography.jpg"><img src="docs/images/desktop-biography.jpg" width="408" alt="The artist biography, with similar artists below it" loading="lazy"></a></p>
+<h3 id="search">Search</h3>
+<p>The magnifier is on every page. TIDAL's top hit comes first, then playlists, artists, albums and songs.</p>
+<p class="shots"><a href="docs/images/desktop-search.jpg"><img src="docs/images/desktop-search.jpg" width="832" alt="Search results: the top hit, playlists and artists" loading="lazy"></a></p>
+<h3 id="on-a-phone">On a phone</h3>
+<p>The same pages and menus, in one column.</p>
+<p class="shots"><a href="docs/images/phone-home.jpg"><img src="docs/images/phone-home.jpg" width="196" alt="Home on a phone" loading="lazy"></a> <a href="docs/images/phone-explore.jpg"><img src="docs/images/phone-explore.jpg" width="196" alt="Explore on a phone" loading="lazy"></a> <a href="docs/images/phone-genre.jpg"><img src="docs/images/phone-genre.jpg" width="196" alt="A genre on a phone" loading="lazy"></a> <a href="docs/images/phone-list-tools.jpg"><img src="docs/images/phone-list-tools.jpg" width="196" alt="The menu of a list on a phone" loading="lazy"></a></p>
+<p class="shots"><a href="docs/images/phone-album.jpg"><img src="docs/images/phone-album.jpg" width="196" alt="An album on a phone" loading="lazy"></a> <a href="docs/images/phone-artist.jpg"><img src="docs/images/phone-artist.jpg" width="196" alt="An artist on a phone" loading="lazy"></a> <a href="docs/images/phone-biography.jpg"><img src="docs/images/phone-biography.jpg" width="196" alt="The artist biography on a phone" loading="lazy"></a> <a href="docs/images/phone-search.jpg"><img src="docs/images/phone-search.jpg" width="196" alt="Search results on a phone" loading="lazy"></a></p>
+</section>
+<section id="requirements">
+<h2>Requirements</h2>
+<ul>
+<li><strong>Lyrion Music Server</strong></li>
+<li><strong>TIDAL plugin</strong>, installed and signed in (tested with 1.11.1)</li>
+<li><strong>Material Skin 6.5.1</strong> or later</li>
+</ul>
+</section>
+<section id="installation">
+<h2>Installation</h2>
+<p>In LMS go to <strong>Settings → Plugins → Additional Repositories</strong> and add:</p>
+<pre><code>https://simonarnold002.github.io/LMS-Tidal-Browser/repo.xml</code></pre>
+<p>Then install <strong>TIDAL Browser</strong> from the plugin list and restart LMS.</p>
+<h3 id="refresh-material">Refresh Material</h3>
+<p><strong>TIDAL Browser doesn't show until Material has been refreshed.</strong> Once LMS has restarted, do this in every browser you use Material in:</p>
+<table>
+<thead><tr>
+<th>System</th>
+<th>How to refresh</th>
+</tr></thead>
+<tbody>
+<tr><td><strong>Windows</strong></td><td>Chrome, Edge, Firefox: <strong>Ctrl + F5</strong> or <strong>Ctrl + Shift + R</strong></td></tr>
+<tr><td><strong>macOS</strong></td><td>Safari: <strong>Option + Command + R</strong>. Chrome, Edge, Firefox: <strong>Command + Shift + R</strong></td></tr>
+<tr><td><strong>Linux, ChromeOS</strong></td><td>Chrome, Firefox: <strong>Ctrl + Shift + R</strong></td></tr>
+<tr><td><strong>iPhone, iPad</strong></td><td>Safari: the reload arrow in the address bar. Chrome: <strong>⋯ → Reload</strong> (iPad: the reload button)</td></tr>
+<tr><td><strong>Android</strong></td><td>Chrome, Firefox: <strong>⋮</strong>, then the reload arrow</td></tr>
+</tbody></table>
+<p>If Material is on your Home Screen as an app, close it fully and open it again.</p>
+<p>Refresh the same way after an update.</p>
+<p>Open the plugin from <strong>Apps → TIDAL Browser</strong>.</p>
+</section>
+<section id="license">
+<h2>License</h2>
+<p>MIT, see <a href="https://github.com/SimonArnold002/LMS-Tidal-Browser/blob/main/LICENSE">LICENSE</a>.</p>
+</section>
+</main>
+
+<footer>
+  <p>TIDAL Browser — a plugin for Lyrion Music Server ·
+  <a href="https://github.com/SimonArnold002/LMS-Tidal-Browser">View on GitHub</a></p>
+</footer>
+
+</body>
+</html>

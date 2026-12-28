@@ -1,0 +1,23 @@
+PLUGIN_TIDALBROWSER
+	EN	TIDAL Browser
+
+PLUGIN_TIDALBROWSER_DESC
+	EN	Browse TIDAL as a page in Material Skin: Home, Explore and Collection. Uses the TIDAL plugin for everything; tapping TIDAL still opens its own menu.
+
+PLUGIN_TIDALBROWSER_MIXES
+	EN	Mixes
+
+PLUGIN_TIDALBROWSER_NEW_ALBUMS
+	DA	Nye albummer til dig
+	DE	Neue Alben für dich
+	EN	New albums for you
+	FR	Nouveaux albums pour vous
+	HU	Új albumok neked
+	IT	Nuovi album per te
+	NL	Nieuwe albums voor jou
+
+PLUGIN_TIDALBROWSER_NEEDS_MATERIAL
+	EN	TIDAL Browser opens in Material Skin 6.5.1 or later. Use the TIDAL menu here.
+
+PLUGIN_TIDALBROWSER_NEEDS_TIDAL
+	EN	TIDAL Browser needs the TIDAL plugin. Install and sign in to TIDAL first.

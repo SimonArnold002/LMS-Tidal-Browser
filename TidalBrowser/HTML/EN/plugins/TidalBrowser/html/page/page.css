@@ -1,0 +1,342 @@
+/* The TIDAL page inside Material (page.js), loaded into the page's shadow root: nothing here reaches Material's elements, and
+   Material's styles never reach the page. Material's live colours and sizes come through its CSS variables. Classes on the
+   page's root, set by page.js: Material's theme, touch and round-covers settings (dark, touch, square), the page's own widths
+   (narrow, mid, wide), a step in (sub), an album or an artist (relview), tiles too small for Play shuffled (noshuf-r,
+   noshuf-g). From Qobuz Browser's page.css, so the two pages match. */
+
+.qroot {
+  --bg: var(--background-color, #212121);
+  --text: var(--text-color, #edece7);
+  --popup: var(--popup-background-color, #303030);
+  --hover: var(--list-hover-color, rgba(255, 255, 255, 0.04));
+  --line: var(--list-item-border-color, rgba(237, 232, 232, 0.1));
+  --active: var(--active-color, var(--accent-color, #82b1ff));
+  --hdr: color-mix(in srgb, var(--text) 6%, transparent);
+  --rw: 139px;                 /* a tile, as Material's Home row */
+  --cr: 9px;                   /* Material's Round covers setting (on, its default): 9px in a tile, 4px in a list row */
+  --lr: 4px;
+  --gutter: 24px;
+  --rcw: 300px;                /* an album's cover, the page's frame: page.js sizeRel() */
+  --rfh: 600px;
+  --std: var(--std-font-size, 15px);
+  --small: var(--small-font-size, calc(var(--std) - 2px));
+  --sub-op: 0.7;
+  position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--bg); color: var(--text);
+  font-family: Roboto, sans-serif; font-size: var(--std); font-weight: 400; line-height: 1.5;
+  -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+}
+.qroot.square { --cr: 0px; --lr: 0px; }   /* Material's Round covers off */
+.qroot *, .qroot *::before, .qroot *::after { box-sizing: border-box; }
+.qroot button { font: inherit; color: inherit; }
+.qroot [hidden] { display: none !important; }
+
+.mi {
+  font-family: 'Material Icons';
+  font-weight: normal; font-style: normal; font-size: 24px; line-height: 1;
+  letter-spacing: normal; text-transform: none; display: inline-block; white-space: nowrap;
+  word-wrap: normal; direction: ltr; -webkit-font-feature-settings: 'liga'; font-feature-settings: 'liga'; flex: 0 0 auto;
+  width: 1em; height: 1em; overflow: hidden;   /* an icon is a square even before its font loads */
+}
+.ib {
+  width: 40px; height: 40px; border-radius: 50%; border: 0; padding: 0;
+  background: transparent; color: var(--text);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: 0 0 auto;
+}
+/* What is pointed at with a mouse, throughout */
+.qroot:not(.touch) :is(.ib, .qtab, .pick, .mitem, .trk, .pill):hover { background: var(--hover); }
+
+/* ------------------------------------------------------------------ the top row */
+/* Material's subtoolbar: 48px, its back and home buttons (36px, 6px apart), its title (its font size x 1.25, bold) */
+.qtop { display: flex; align-items: center; flex: 0 0 48px; height: 48px; padding: 2px var(--gutter) 0 7px; position: relative; z-index: 20; }
+.qtop .ib { width: 36px; height: 36px; margin: 0 6px; }
+.qtop .apple-back { padding-left: 10px; }
+/* Material's back button takes 8px more room when its home button is not shown (its back-button class) */
+.qtop .qhome[hidden] + .qtt { margin-left: 9px; }
+/* The title: this step's name, shortened (…) as Material's is, and a list's count */
+.qtop .qtt { flex: 1 1 auto; display: flex; align-items: center; min-width: 0; margin-left: 1px; font-size: calc(var(--std) * 1.25); font-weight: 700; white-space: nowrap; }
+.qtt .cur { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.qtt .n { flex: none; margin-left: 8px; font-size: var(--small); font-weight: 400; opacity: var(--sub-op); }
+/* The page scrolls between Material's subtoolbar and its foot. */
+.qb { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-gutter: stable; position: relative; }
+
+/* ------------------------------------------------------------------ the head: logo, Home's part, tabs */
+.qhead { position: sticky; top: 0; z-index: 10; height: var(--qhh, 58px); display: flex; justify-content: center; align-items: center; padding: 6px var(--gutter) 18px; background: var(--bg); }
+/* TIDAL's own logo (Wikimedia Commons, "Tidal (service) logo.svg", from tidal.com): black on a light theme, white on a dark one. */
+.qlogo { width: 170px; height: 24px; background: #000; -webkit-mask: url(../images/tidal-logo.svg) center / contain no-repeat; mask: url(../images/tidal-logo.svg) center / contain no-repeat; }
+.qroot.dark .qlogo { background: #fff; }
+
+/* Tabs centred under the logo, Home's part at the left on the same line (a three-column grid, so the tabs stay in the
+   true centre whatever the filter's width). Sticky under the logo: the logo and the tabs stay, the content scrolls. */
+.qbar {
+  position: sticky; top: var(--qhh, 58px); z-index: 10;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
+  padding: 0 var(--gutter);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.qtabs { grid-column: 2; display: flex; justify-content: center; height: 48px; }
+/* The tabs, as Material's v-tabs: 48px, weight 500, not in capitals, the open one in the active colour over a 3px bar
+   rounded at its top, 85% of the tab's width. 160px each on a computer. */
+.qtab {
+  position: relative; min-width: 160px; height: 100%; padding: 6px 12px;
+  border: 0; background: transparent; color: var(--text); font-weight: 500; cursor: pointer;
+}
+.qtab.on { color: var(--active); }
+.qtab.on::after {
+  content: ""; position: absolute; left: 7.5%; right: 7.5%; bottom: 0; height: 3px;
+  border-radius: 3px 3px 0 0; background: var(--active);
+}
+.qtab:focus-visible { outline: 2px solid var(--active); outline-offset: -2px; }
+
+/* Home's For You / Staff Picks: the bar's left column. */
+.qfilter { grid-column: 1; justify-self: start; min-width: 0; max-width: 100%; }
+.qroot:not(.touch) .gpick:hover { border-color: var(--line); }
+
+/* The top row's end: TIDAL's search on every step (its icon; open, its field), then a list's ⋮; open, its search within. */
+.qsearch { flex: none; position: relative; margin-left: 16px; }
+.qsearch .qsopen { display: inline-flex; margin: 0 -6px 0 0; }
+.qsearch.open .qsopen, .qsearch:not(.open) .qfield { display: none; }
+.qfield {
+  display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 4px 0 12px;
+  border-radius: 19px; background: var(--hdr); border: 1px solid transparent;
+}
+.qfield:focus-within { border-color: var(--active); }
+.qfield .mi { font-size: 20px; opacity: 0.7; }
+.qfield input {
+  flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent;
+  color: var(--text); font: inherit; -webkit-appearance: none; appearance: none;
+}
+.qfield input::-webkit-search-cancel-button { display: none; }
+.qfield input::placeholder { color: var(--text); opacity: 0.55; }
+.qfield .ib { width: 30px; height: 30px; }
+.qfield .ib .mi { font-size: 18px; }
+
+.qmain { padding: 4px 0 72px; }
+
+.qmain > :not(.panel):not(.xbody) { margin-left: var(--gutter); margin-right: var(--gutter); }
+/* A section as Material's Home: its header a 48px band across the width, the row under it on the page's own ground, 5px
+   to the next header. */
+.panel { overflow: hidden; margin-top: 5px; }
+/* Material's .grid-header: 0 12px 0 10px, a 40px icon box (its 24px icon in the active colour), the title in the standard
+   size, bold, the active colour; More at the right. */
+.ghdr {
+  display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 12px 0 10px;
+  background: var(--hdr); color: var(--active); font-weight: 500;
+}
+.ghdr .gt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ghdr .hico { display: inline-flex; width: 40px; margin-right: 6px; justify-content: center; flex: 0 0 auto; color: var(--active); }
+.ghdr .hico .mi { font-size: 24px; }
+.ghdr .n { font-weight: 400; opacity: var(--sub-op); color: var(--text); font-size: var(--small); }
+.ghdr .grow { flex: 1; }
+/* Material's More (.browse-more): the small size in a 1px pill in the text colour, at 0.7; the active colour pointed at. */
+.ghdr .more {
+  margin-right: 4px; padding: 4px 8px 3px; border: 1px solid var(--text); border-radius: 16px; background: transparent;
+  color: var(--text); opacity: var(--sub-op); font-size: var(--small); line-height: var(--small); font-weight: 400; cursor: pointer; flex: 0 0 auto;
+}
+.qroot:not(.touch) .ghdr .more:hover { border-color: var(--active); opacity: 1; }
+
+/* A row of tiles scrolling sideways, Material's Home row: 4px in, 8px between tiles; a tile Material's width (--rw) and
+   height (--rh), its cover 5px narrower with 9px corners, its words 19px narrower, centred, the title in the standard size,
+   the subtitle in the small one at 0.7. */
+.scroller { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 4px 4px 0; scrollbar-width: thin; }
+.gi { position: relative; flex: 0 0 auto; width: var(--rw); margin: 0; padding-top: 2px; text-align: center; cursor: pointer; }
+.scroller .gi { height: var(--rh); }
+.cov { position: relative; width: calc(var(--rw) - 5px); height: calc(var(--rw) - 5px); margin: 0 auto 5px; border-radius: var(--cr); overflow: hidden; background: var(--hover); }
+/* Every cover is Material's square, a picture of another shape cropped to fill it from its top. */
+.cov img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0%; display: block; }
+.git, .gis { display: block; width: calc(var(--rw) - 19px); margin: 0 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gis { font-size: var(--small); opacity: var(--sub-op); }
+.qroot:not(.touch) .gi:hover .cov::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.18); }
+/* An artist: round, as Material's artist tiles. */
+.gi.round .cov { border-radius: 50%; }
+
+/* The choosers: a button showing what is chosen, and the list it opens (Material's menu: its popup colour and shadow,
+   40px rows, the current one ticked). */
+.pick {
+  display: inline-flex; align-items: center; gap: 2px; max-width: 46vw; height: 32px; padding: 0 4px 0 12px;
+  border: 1px solid var(--line); border-radius: 16px; background: transparent; color: var(--text);
+  font-size: var(--small); font-weight: 400; cursor: pointer;
+}
+.pick .pt { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pick .mi { font-size: 22px; opacity: 0.8; }
+.pick[aria-expanded="true"] { border-color: var(--active); color: var(--active); }
+.qmenu {
+  position: fixed; z-index: 40; min-width: 240px; max-width: calc(100vw - 16px);
+  max-height: min(60vh, 440px); overflow-y: auto; padding: 8px 0;
+  background: var(--popup); border-radius: 4px; box-shadow: var(--menu-dlg-shadow, 0 1px 6px 1px rgba(0, 0, 0, 0.4));
+}
+.mitem { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px 0 12px; cursor: pointer; white-space: nowrap; }
+.mitem .chk { font-size: 20px; visibility: hidden; }
+.mitem .mt2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mitem[aria-selected="true"] { color: var(--active); font-weight: 500; }
+.mitem[aria-selected="true"] .chk { visibility: visible; }
+
+/* Songs, and a list as a list: Material's list rows: 47px and a 1px line, the cover 45px with 4px corners 8px in, the words
+   at 64px (the title in the standard size, the subtitle in the small one at 0.7), the ⋮ at the right. */
+.tracks { padding: 0 0 4px; }
+.trk { display: flex; align-items: center; gap: 11px; height: 47px; padding: 0 4px 0 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.trk:last-child { border-bottom: 0; }
+.trk img { width: 45px; height: 45px; border-radius: var(--lr); object-fit: cover; flex: 0 0 auto; background: var(--hover); }
+.trk.round img, .trk.round .ph { border-radius: 50%; }
+.trk .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.trk .tx span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trk .tx .t { line-height: 24px; }
+.trk .tx .s { font-size: var(--small); line-height: 1.5; opacity: var(--sub-op); }
+.trk .ib { opacity: 0.7; }
+/* The Hi-Res badge, as Qobuz Browser's: on a cover, top left; in a list row, after the title. */
+.hires { position: absolute; z-index: 2; top: 7px; left: 4px; padding: 0 5px; border-radius: 4px; background: rgba(51, 51, 51, 0.88); color: #edece7; font: 500 11px/18px Roboto, sans-serif; letter-spacing: 0.3px; pointer-events: none; }
+.trk .hr { display: flex; align-items: center; }
+.trk .hires { position: static; flex: none; margin-left: 6px; font-size: 10px; line-height: 16px; }
+
+/* ------------------------------------------------------------------ a list on its own page */
+/* A step in (a list): no logo, tabs or bar; the top row holds its ⋮. */
+.qroot.sub .qhead, .qroot.sub .qbar { display: none; }
+.qxt { display: flex; flex: none; }
+.within { cursor: text; }
+.within:not(.open) { display: none; }
+.within input { width: 0; }            /* the field sets the width, never the text in it */
+.svgi { display: inline-block; width: 20px; height: 20px; background: currentColor; opacity: 0.7; flex: 0 0 auto;
+  -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+/* Material's album grid: its own tile width (--gw, set from the page's width as Material sets it), as many columns as fit,
+   spread evenly across the width (its .image-grid-full-width: space-evenly). */
+.agrid { --rw: var(--gw); display: grid; grid-template-columns: repeat(auto-fill, var(--gw)); justify-content: space-evenly; gap: 0; padding: 4px 4px 8px; }
+.agrid .gi { margin: 0; height: var(--gh); }
+
+.loading { padding: 40px 16px; text-align: center; opacity: 0.6; }
+
+/* A middle width (an upright tablet): narrower tabs, so the filter keeps its room and the tabs their centre. */
+.qroot.mid .qtab { min-width: 112px; }
+
+/* ------------------------------------------------------------------ narrow */
+/* A phone (and an upright small tablet): the filter on a line of its own, the tabs share the width under it. */
+.qroot.narrow { --gutter: 12px; --qhh: 46px; }
+.qroot.narrow .qhead { padding: 4px var(--gutter) 14px; }
+.qroot.narrow .qlogo { width: 142px; height: 20px; }
+.qroot.narrow .qbar { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; }
+.qroot.narrow .qfilter { grid-column: 1; grid-row: 1; padding: 6px 0 2px; max-width: 46vw; }
+.qroot.narrow .gpick { padding: 0 2px 0 10px; }
+.qroot.narrow .qtabs { grid-column: 1 / -1; grid-row: 2; }
+.qroot.narrow .qtab { flex: 1 1 0; min-width: 0; }
+
+/* No picture: Material's placeholder icon on the tile's ground. */
+.cov .ph { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; font-size: 56px; opacity: 0.5; }
+.trk .ph { width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; background: var(--hover); border-radius: var(--lr); opacity: 0.6; }
+
+/* ------------------------------------------------------------------ play actions and the tile's menu */
+/* Material's hover buttons over a cover (its .grid-btns: top right, Append, Play next, Play shuffled, Play, 24px, 0.6 until
+   pointed at; its Show image, .grid-btn-left: 26px above the cover's foot, at its right), shown while the pointer is on the
+   tile; none on a touch screen. Play shuffled only on a tile Material makes 180px tall or more (page.js sizeTiles). */
+.gbtns { position: absolute; z-index: 2; top: 4px; right: -4px; display: flex; visibility: hidden; }
+.gbtns.gimg { top: calc(100% - 26px); right: 0; }
+.gbtns img, .lbtns img { width: 24px; height: 24px; opacity: 0.6; cursor: pointer; }
+.gbtns .other-btn { margin-right: 4px; }
+.gbtns .main-btn { margin-right: 8px; }
+.qroot.noshuf-r .scroller .gi .shuf, .qroot.noshuf-g .agrid .gi .shuf { display: none; }
+.qroot:not(.touch) .gi:hover .gbtns { visibility: visible; }
+.qroot:not(.touch) .gbtns img:hover, .qroot:not(.touch) .lbtns img:hover { opacity: 1; }
+.qroot.touch .gbtns, .qroot.touch .lbtns { display: none; }
+/* A list row's: at its right, before its ⋮ (Material's .list-btns, 8px apart). */
+.lbtns { display: flex; align-items: center; visibility: hidden; }
+.lbtns img { margin-right: 8px; }
+.qroot:not(.touch) .trk:hover .lbtns { visibility: visible; }
+/* The tile's ⋮ (Material's .image-grid-btn menu-btn): at the foot of its words, at the right; while pointed at on a
+   computer, always on a touch screen. */
+.tmenu { position: absolute; right: -10px; bottom: 0; width: 32px; height: 32px; opacity: 0.7; visibility: hidden; }
+.tmenu .mi { font-size: 20px; }
+.qroot:not(.touch) .gi:hover .tmenu, .qroot.touch .tmenu { visibility: visible; }
+.trk .tmenu { position: static; }
+/* A list row's ⋮: shown on the row pointed at with a mouse, always on a touch screen. */
+.qroot:not(.touch) .trk:hover .tmenu { visibility: visible; }
+
+/* ---- The release view (an album opened from a tile). It fits the page's frame. Wide (600px and more, wider than tall by a
+   quarter, Material's own "wide" rule for its Now Playing): the cover, its pills and its facts at the left, the tracks at
+   the right in their own scrolling panel, its foot level with the facts' last line. Upright: the cover centred,
+   its pills, its facts, the tracks under them. Sizes: page.js sizeRel(). */
+.qroot.relview .qmain { padding-top: 0; }
+.rel { display: flex; flex-direction: column; gap: 0; margin-top: 8px; }
+.rside { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.rcov { position: relative; flex: 0 0 auto; width: var(--rcw); height: var(--rcw); border-radius: var(--cr); overflow: hidden; background: var(--hover); }
+.rcov img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* an artist's latest album under the facts: a tile as the rows' (centred upright, at the left when wide) */
+.rlatest { margin-top: 12px; display: flex; flex-direction: column; align-items: center; }
+.qroot.wide .rlatest { align-items: flex-start; }
+.rmain > .rlatest { flex: none; margin: 0 0 12px; }   /* a short wide frame: the latest release heads the artist's lists */
+.rmain:has(> .rlist.bio) > .rlatest { display: none; }   /* the biography takes the lists' place, and their head's */
+.rlatest .rlab { font-size: var(--std); color: var(--text); font-weight: bold; margin: 0 0 6px; }   /* a heading: the tile's title size, full colour */
+.rlatest .gi { height: var(--rh); }
+/* wide: an artist's biography in its own scrolling box, Close and Similar Artists under it, the whole in the frame */
+.qroot.wide .rel.art .rlist.bio { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+.qroot.wide .rel.art .rlist.bio .rbio { flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column; }
+.qroot.wide .rel.art .rlist.bio .rbio .rtext { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.qroot.wide .rel.art .rlist.bio .rbio > .ghdr, .qroot.wide .rel.art .rlist.bio > .rclose, .qroot.wide .rel.art .rlist.bio > .panel:not(.rbio) { flex: 0 0 auto; }
+.rcov .ph { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; font-size: 96px; opacity: 0.5; }
+/* the gap under the pills is the gap above them: the bar's own margin (page.js BAR_GAP) */
+.rinfo { margin-top: 8px; min-width: 0; max-width: 100%; align-self: stretch; }
+.rt { margin: 2px 0 2px; font-size: calc(var(--std) * 1.25); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+/* The title's line, the album's ⋮ at its end (upright, a space as wide on the left keeps the title centred: the ⋮'s 32px
+   less the 6px it overhangs the line). */
+.rtl { display: flex; align-items: flex-start; gap: 4px; }
+.rtl .rt { flex: 1; min-width: 0; }
+.rtl::before { content: ""; flex: 0 0 26px; }
+/* the ⋮ beside the title adds no height: the artist sits under the title */
+.rtl .tmenu { position: static; visibility: visible; flex: 0 0 auto; margin: -6px -6px -6px 0; }
+.rart { color: var(--active); line-height: 1.6; margin-bottom: 10px; }
+.rlink { cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
+.qroot:not(.touch) .rlink:hover { text-decoration-color: currentColor; }
+.rsub { font-size: var(--std); opacity: var(--sub-op); line-height: 1.6; }
+/* TIDAL's page: the artist line's colour. */
+.rsub.rlinks { opacity: 1; color: var(--active); }
+.rmain { display: flex; flex-direction: column; min-width: 0; margin-top: 12px; }
+/* Material's pills (its album page's .context-button: 100px corners, no capitals): 36px high, 10px in, 78px at least, 1px
+   border in the list line's colour, its standard font, the 24px icon then the word; 8px apart. */
+.rbar { display: flex; align-items: center; height: 47px; flex: 0 0 auto; }
+.pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 36px; min-width: 78px; padding: 0 10px; margin: 0;
+  border: 1px solid var(--line); border-radius: 100px; background: transparent; color: var(--text);
+  font: inherit; font-size: var(--std); font-weight: 400; cursor: pointer; white-space: nowrap;
+}
+.pill .mi { font-size: 24px; }
+.pill .svgi { width: 24px; height: 24px; opacity: 1; }
+/* Material's ovals (its .context-button) throughout. Where their words don't fit (a cover too narrow for them),
+   each keeps its oval with its icon alone. The review's ⓘ: an oval with its icon, in the active colour while shown. */
+.rbar.ic .pill { min-width: 0; }
+.rbar.ic .pill > span:last-child:not(:first-child) { display: none; }
+.rbar > .pill { flex: 0 0 auto; }
+.rbar .rinfo-btn { min-width: 0; }
+.rbar .rinfo-btn[aria-pressed="true"] { color: var(--active); border-color: var(--active); }
+.rlist { min-width: 0; }
+.rlist .panel { margin-top: 0; }
+.rlist > .panel + .panel { margin-top: 5px; }
+/* Material's album rows: the track number where the cover would be (its .tnum: at the right of 32px, half opacity), the
+   title, the artist line (on every track or none), the hover buttons, the ⋮. */
+.rtrk .tnum { min-width: 32px; text-align: right; opacity: 0.5; flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.rtext { padding: 4px 16px 12px; line-height: 1.6; }
+.rtext p { margin: 8px 0; }
+/* The pills under the cover, spread across its width: the first at its left edge, the ⓘ ending at its right. Upright,
+   centred with the cover; wide, one track row high (the cover is whole rows). */
+.rside > .rbar { align-self: center; width: var(--rcw); justify-content: space-between; gap: 8px; margin-top: 8px; }
+.qroot.wide .rside > .rbar { align-self: flex-start; }
+/* The review's foot: Close, centred. */
+.rclose { display: flex; justify-content: center; padding: 16px 0 8px; }
+.qroot.wide .rel { display: grid; grid-template-columns: var(--rcw) minmax(0, 1fr); gap: 0 24px; height: var(--rfh); }
+.qroot.wide .rel > .rside { align-items: flex-start; text-align: left; height: var(--rfh); }
+.qroot.wide .rtl::before { display: none; }
+.qroot.wide .rel > .rmain { margin-top: 0; height: var(--rfh); }
+.qroot.wide .rlist { flex: 0 1 auto; max-height: var(--rlh, none); min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+
+/* Material's grey card (its list-active colour): on an item while Material's menu for it shows, and on what was tapped
+   while Material loads the step it opens. */
+.gi.mact, .gi.lact { background: var(--list-active-color, rgba(255, 255, 255, 0.08)); border-radius: var(--cr); }
+.trk.mact, .trk.lact { background: var(--list-active-color, rgba(255, 255, 255, 0.08)); }
+
+/* An open field (TIDAL's search, search within): over the row, the ⋮ too, after the back arrow (Material's place for it). */
+.qsearch.open, .within.open { position: absolute; left: 55px; right: var(--gutter); top: 5px; z-index: 2; margin: 0; background: var(--bg); }
+.within.open::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 19px; background: var(--hdr); }
+/* A step's tools in Material's ⋮, a plain icon as Material's, no outline, open or not. */
+.qtop .xmore.on .mi { color: var(--active); }
+.qroot .qtop .xmore { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 50%; border-color: transparent; background: transparent; color: var(--text); }
+.xitem .mi, .xitem .svgi { font-size: 20px; width: 20px; opacity: 0.7; }
+.xitem .xsub { margin-left: 12px; font-size: var(--small); opacity: var(--sub-op); max-width: 40vw; overflow: hidden; text-overflow: ellipsis; }
+/* A wider frame: an opened search field at the row's end, not across it. */
+.qroot:not(.narrow) .qsearch.open, .qroot:not(.narrow) .within.open { left: auto; width: min(420px, calc(100% - 16px)); }

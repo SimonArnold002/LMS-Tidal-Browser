@@ -1,0 +1,20 @@
+<extensions>
+  <details>
+    <title lang="EN">TIDAL Browser</title>
+  </details>
+  <plugins>
+    <plugin name="TidalBrowser" version="0.1.12" minTarget="7.9" maxTarget="*">
+      <title lang="EN">TIDAL Browser</title>
+      <desc lang="EN">Browse TIDAL as a page in Material Skin, using the TIDAL plugin for everything</desc>
+      <category>musicservices</category>
+      <url>https://simonarnold002.github.io/LMS-Tidal-Browser/TidalBrowser.zip</url>
+      <icon>https://raw.githubusercontent.com/SimonArnold002/LMS-Tidal-Browser/main/TidalBrowser/HTML/EN/plugins/TidalBrowser/html/images/TidalBrowserIcon.png</icon>
+      <creator>CrystalGipsy</creator>
+      <email></email>
+      <!-- On EVERY zip rebuild: bump the version (install.xml + here) AND recompute
+           this sha (shasum -a 1 TidalBrowser.zip) — a same-version/stale-sha zip
+           won't reinstall. -->
+      <sha>014c6fc082b311b53b8b8520a7940b4f598dff94</sha>
+    </plugin>
+  </plugins>
+</extensions>
