@@ -8,7 +8,7 @@
 
 <module>Plugins::TidalBrowser::Plugin</module>
 
-<version>0.1.12</version>
+<version>0.1.19</version>
 
 <description>PLUGIN_TIDALBROWSER_DESC</description>
 

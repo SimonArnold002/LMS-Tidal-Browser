@@ -131,6 +131,9 @@
     link.addEventListener('load', function () { styled = true; place(); });
     link.addEventListener('error', function () { styled = true; place(); });
     sr.appendChild(link);
+    // on a phone or a tablet, Material's own file for its scroll bars there
+    var bars = document.getElementById('scrollcss');
+    if (bars) { sr.appendChild(bars.cloneNode()); }
     R = document.createElement('div');
     R.className = 'qroot';
     sr.appendChild(R);
@@ -610,16 +613,14 @@
           '<label class="qfield">' + mi('search') + '<input type="search" enterkeyhint="search" placeholder="' + esc(tr('Search TIDAL')) + '" aria-label="' + esc(tr('Search TIDAL')) + '">' +
           '<button class="ib clr" type="button" aria-label="' + esc(tr('Clear')) + '">' + mi('close') + '</button></label></div>' +
         '<div class="qxt"></div></div>' +
-      '<div class="qb">' +
-        '<header class="qhead"><span class="qlogo" role="img" aria-label="TIDAL"></span></header>' +
-        '<div class="qbar">' +
-          '<div class="qfilter"><button class="pick gpick" type="button" aria-haspopup="listbox" aria-expanded="false">' +
-            '<span class="mi gi0">filter_list</span><span class="pt"></span>' + mi('arrow_drop_down') + '</button></div>' +
-          '<nav class="qtabs" role="tablist">' +
-            TABS.map(function (x) { return '<button class="qtab" role="tab" type="button" data-tab="' + x[0] + '">' + esc(tr(x[1])) + '</button>'; }).join('') + '</nav>' +
-        '</div>' +
-        '<main class="qmain"></main>' +
+      '<header class="qhead"><span class="qlogo" role="img" aria-label="TIDAL"></span></header>' +
+      '<div class="qbar">' +
+        '<div class="qfilter"><button class="pick gpick" type="button" aria-haspopup="listbox" aria-expanded="false">' +
+          '<span class="mi gi0">filter_list</span><span class="pt"></span>' + mi('arrow_drop_down') + '</button></div>' +
+        '<nav class="qtabs" role="tablist">' +
+          TABS.map(function (x) { return '<button class="qtab" role="tab" type="button" data-tab="' + x[0] + '">' + esc(tr(x[1])) + '</button>'; }).join('') + '</nav>' +
       '</div>' +
+      '<div class="qb"><main class="qmain"></main></div>' +
       '<div class="qmenu" role="listbox" hidden></div>';
     bind();
     // Material's back button (browse-page.js): its long-press directive (v-longpress:stop) calling its backBtnPressed (a
@@ -643,7 +644,7 @@
   function layout(drawing) {
     if (!R) { return; }
     looks();
-    var W = R.clientWidth, H = body().clientHeight;
+    var W = R.clientWidth, H = R.clientHeight - R.querySelector('.qtop').offsetHeight;
     R.classList.toggle('narrow', W < 720);
     R.classList.toggle('mid', W >= 720 && W < 1100);
     R.classList.toggle('wide', W >= 600 && H > 0 && W / H >= 1.25);
@@ -1095,7 +1096,8 @@
   function sizeRel() {
     var rel = R && R.querySelector('.qmain .rel');
     if (!rel) { return; }
-    var qb = R.querySelector('.qbar'), side = rel.querySelector('.rside'), H = body().clientHeight - (qb.offsetParent ? qb.offsetHeight : 0), W = R.clientWidth, wide = R.classList.contains('wide');
+    // (rounded down: clientHeight can round up, and the page would get a scroll bar beside the list's)
+    var side = rel.querySelector('.rside'), H = Math.floor(body().getBoundingClientRect().height), W = R.clientWidth, wide = R.classList.contains('wide');
     if (!wide) {
       if (uprightAt.w !== W || H > uprightAt.h) { uprightAt = { w: W, h: H }; }
       H = uprightAt.h;
@@ -1134,7 +1136,7 @@
     }
     bar.classList.remove('ic');
     bar.classList.toggle('ic', bar.scrollWidth > bar.clientWidth + 1);
-    // Wide: the list ends on the track row level with the facts' last line (an artist's lists: the frame's height).
+    // Wide: the list ends on the track row level with the facts' last line (an artist's lists: at the page's foot).
     var list = rel.querySelector('.rlist');
     if (art) { R.style.setProperty('--rlh', 'none'); return; }
     if (!wide || !last) { return; }
@@ -1359,8 +1361,11 @@
       if (e.target.matches('.qsearch input')) { search(e.target.value); } else { e.target.blur(); closeWithin(true); }
     });
     R.querySelector('.qb').addEventListener('scroll', closeChooser, { passive: true });
-    // A phone's swipe on a tile, its row or a heading changes no page (Material's touchStart and swipe, which can't see into the page)
-    R.addEventListener('touchend', function (e) { if (!store.state.desktopLayout && e.target.closest('.gi, .scroller, .ghdr')) { view.$root.touch = undefined; } });
+    // Material's scroll bar on a phone or a tablet: shown while the list is touched or scrolls (its mobile-scroll.js)
+    msRegister(view, R.querySelector('.qb'));
+    R.querySelector('.qb').addEventListener('scroll', function (e) { if (!e.target.matches('.scroller')) { msHandleScrollEvent(view); } }, { passive: true, capture: true });
+    // A swipe on an image row, or on any tile on a phone, changes no page and opens no queue (Material's touchStart and swipe, which can't see into the page)
+    R.addEventListener('touchend', function (e) { if (e.target.closest(store.state.desktopLayout ? '.scroller' : '.gi, .scroller')) { view.$root.touch = undefined; } });
   }
   // Each tap is Material's own (its click, itemAction or itemMenu, with their checks); the page's own choosers and fields act
   // at once. The bar's buttons, as Material's toolbar actions (browseHeaderAction), leave the step be while a menu is open

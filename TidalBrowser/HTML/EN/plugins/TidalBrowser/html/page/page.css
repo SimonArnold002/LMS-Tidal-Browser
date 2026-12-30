@@ -58,19 +58,31 @@
 .qtt .cur { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .qtt .n { flex: none; margin-left: 8px; font-size: var(--small); font-weight: 400; opacity: var(--sub-op); }
 /* The page scrolls between Material's subtoolbar and its foot. */
-.qb { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-gutter: stable; position: relative; }
+.qb { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; position: relative; }
+
+/* Material's scroll bars, as in its style.css, which can't reach the page: each in its own room beside what scrolls. On a phone or
+   a tablet its mobile-scroll.css goes over them (page.js openPage). */
+::-webkit-scrollbar { background: var(--scrollbar-track-color); }
+::-webkit-scrollbar:vertical { max-width: var(--scrollbar-size); }
+::-webkit-scrollbar:horizontal { max-height: var(--scrollbar-size); }
+::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb-color); border-radius: calc((var(--scrollbar-size) - 2px) / 2); }
+::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover-color); }
+::-webkit-scrollbar-thumb:vertical { min-height: 64px; border-left: 2px solid var(--scrollbar-track-color); border-right: 2px solid var(--scrollbar-track-color); }
+::-webkit-scrollbar-thumb:vertical:hover { border-left: 1px solid var(--scrollbar-track-color); border-right: 1px solid var(--scrollbar-track-color); }
+::-webkit-scrollbar-thumb:horizontal { min-width: 64px; border-top: 2px solid var(--scrollbar-track-color); border-bottom: 2px solid var(--scrollbar-track-color); }
+::-webkit-scrollbar-thumb:horizontal:hover { border-top: 1px solid var(--scrollbar-track-color); border-bottom: 1px solid var(--scrollbar-track-color); }
+::-webkit-scrollbar-thumb:active { background: var(--primary-color); }
 
 /* ------------------------------------------------------------------ the head: logo, Home's part, tabs */
-.qhead { position: sticky; top: 0; z-index: 10; height: var(--qhh, 58px); display: flex; justify-content: center; align-items: center; padding: 6px var(--gutter) 18px; background: var(--bg); }
+.qhead { flex: none; height: var(--qhh, 58px); display: flex; justify-content: center; align-items: center; padding: 6px var(--gutter) 18px; background: var(--bg); }
 /* TIDAL's own logo (Wikimedia Commons, "Tidal (service) logo.svg", from tidal.com): black on a light theme, white on a dark one. */
 .qlogo { width: 170px; height: 24px; background: #000; -webkit-mask: url(../images/tidal-logo.svg) center / contain no-repeat; mask: url(../images/tidal-logo.svg) center / contain no-repeat; }
 .qroot.dark .qlogo { background: #fff; }
 
 /* Tabs centred under the logo, Home's part at the left on the same line (a three-column grid, so the tabs stay in the
-   true centre whatever the filter's width). Sticky under the logo: the logo and the tabs stay, the content scrolls. */
+   true centre whatever the filter's width). The logo and the tabs stay, the content scrolls under them. */
 .qbar {
-  position: sticky; top: var(--qhh, 58px); z-index: 10;
-  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
+  flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
   padding: 0 var(--gutter);
   background: var(--bg);
   border-bottom: 1px solid var(--line);
@@ -112,7 +124,7 @@
 .qfield .ib { width: 30px; height: 30px; }
 .qfield .ib .mi { font-size: 18px; }
 
-.qmain { padding: 4px 0 72px; }
+.qmain { padding: 4px 0 68px; }   /* Material's 68px at its list's end, clear of its search button */
 
 .qmain > :not(.panel):not(.xbody) { margin-left: var(--gutter); margin-right: var(--gutter); }
 /* A section as Material's Home: its header a 48px band across the width, the row under it on the page's own ground, 5px
@@ -139,7 +151,8 @@
 /* A row of tiles scrolling sideways, Material's Home row: 4px in, 8px between tiles; a tile Material's width (--rw) and
    height (--rh), its cover 5px narrower with 9px corners, its words 19px narrower, centred, the title in the standard size,
    the subtitle in the small one at 0.7. */
-.scroller { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 4px 4px 0; scrollbar-width: thin; }
+.scroller { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 4px 4px 0; }
+.qroot.touch .scroller::-webkit-scrollbar { display: none; }   /* none under a row on a touch screen, as Material's (its mobile-scroll.css) */
 .gi { position: relative; flex: 0 0 auto; width: var(--rw); margin: 0; padding-top: 2px; text-align: center; cursor: pointer; }
 .scroller .gi { height: var(--rh); }
 .cov { position: relative; width: calc(var(--rw) - 5px); height: calc(var(--rw) - 5px); margin: 0 auto 5px; border-radius: var(--cr); overflow: hidden; background: var(--hover); }
@@ -254,6 +267,7 @@
    the right in their own scrolling panel, its foot level with the facts' last line. Upright: the cover centred,
    its pills, its facts, the tracks under them. Sizes: page.js sizeRel(). */
 .qroot.relview .qmain { padding-top: 0; }
+.qroot.relview.wide .qmain { padding-bottom: 0; }   /* the end space is in the list that scrolls (.rlist), as Material's */
 .rel { display: flex; flex-direction: column; gap: 0; margin-top: 8px; }
 .rside { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
 .rcov { position: relative; flex: 0 0 auto; width: var(--rcw); height: var(--rcw); border-radius: var(--cr); overflow: hidden; background: var(--hover); }
@@ -265,10 +279,10 @@
 .rmain:has(> .rlist.bio) > .rlatest { display: none; }   /* the biography takes the lists' place, and their head's */
 .rlatest .rlab { font-size: var(--std); color: var(--text); font-weight: bold; margin: 0 0 6px; }   /* a heading: the tile's title size, full colour */
 .rlatest .gi { height: var(--rh); }
-/* wide: an artist's biography in its own scrolling box, Close and Similar Artists under it, the whole in the frame */
-.qroot.wide .rel.art .rlist.bio { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+/* wide: an artist's biography in its own scrolling box, Close and Similar Artists under it; in a short window the whole scrolls */
+.qroot.wide .rel.art .rlist.bio { display: flex; flex-direction: column; height: 100%; }
 .qroot.wide .rel.art .rlist.bio .rbio { flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column; }
-.qroot.wide .rel.art .rlist.bio .rbio .rtext { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.qroot.wide .rel.art .rlist.bio .rbio .rtext { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .qroot.wide .rel.art .rlist.bio .rbio > .ghdr, .qroot.wide .rel.art .rlist.bio > .rclose, .qroot.wide .rel.art .rlist.bio > .panel:not(.rbio) { flex: 0 0 auto; }
 .rcov .ph { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; font-size: 96px; opacity: 0.5; }
 /* the gap under the pills is the gap above them: the bar's own margin (page.js BAR_GAP) */
@@ -305,7 +319,9 @@
 .rbar > .pill { flex: 0 0 auto; }
 .rbar .rinfo-btn { min-width: 0; }
 .rbar .rinfo-btn[aria-pressed="true"] { color: var(--active); border-color: var(--active); }
-.rlist { min-width: 0; }
+/* The lists run to the page's edges, as Home's rows: both when upright, the right one when wide */
+.rlist { min-width: 0; margin-right: calc(-1 * var(--gutter)); }
+.qroot:not(.wide) .rlist { margin-left: calc(-1 * var(--gutter)); }
 .rlist .panel { margin-top: 0; }
 .rlist > .panel + .panel { margin-top: 5px; }
 /* Material's album rows: the track number where the cover would be (its .tnum: at the right of 32px, half opacity), the
@@ -319,11 +335,16 @@
 .qroot.wide .rside > .rbar { align-self: flex-start; }
 /* The review's foot: Close, centred. */
 .rclose { display: flex; justify-content: center; padding: 16px 0 8px; }
-.qroot.wide .rel { display: grid; grid-template-columns: var(--rcw) minmax(0, 1fr); gap: 0 24px; height: var(--rfh); }
+.qroot.wide .rel { margin-left: 8px; display: grid; grid-template-columns: var(--rcw) minmax(0, 1fr); gap: 0 24px; height: var(--rfh); }
 .qroot.wide .rel > .rside { align-items: flex-start; text-align: left; height: var(--rfh); }
 .qroot.wide .rtl::before { display: none; }
 .qroot.wide .rel > .rmain { margin-top: 0; height: var(--rfh); }
-.qroot.wide .rlist { flex: 0 1 auto; max-height: var(--rlh, none); min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.qroot.wide .rel.art > .rmain { height: calc(var(--rfh) + 8px); }   /* an artist's lists: down to the page's foot, as Home's */
+.qroot.wide .rlist { flex: 0 1 auto; max-height: var(--rlh, none); min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* Material's 68px at its list's end, clear of its search button, less what is already under an album's list */
+.qroot.wide .rel .rlist { padding-bottom: clamp(0px, 60px - var(--rfh) + var(--rlh), 60px); }
+.qroot.wide .rel.art .rlist { padding-bottom: 68px; }
+.qroot.wide .rel:not(.art) .tracks { padding-bottom: 0; }   /* the list's height is whole rows */
 
 /* Material's grey card (its list-active colour): on an item while Material's menu for it shows, and on what was tapped
    while Material loads the step it opens. */
