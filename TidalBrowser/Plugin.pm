@@ -62,7 +62,8 @@ sub postinitPlugin {
 	}
 }
 
-# TIDAL's Hi-Res tag, which its plugin leaves out of its album and song rows: put in their More's params, for the page's badge.
+# TIDAL's Hi-Res and Lossless tags, which its plugin leaves out of its album and song rows: the better one put in their More's
+# params, for the page's badge and an album's details.
 sub markHiRes {
 	no strict 'refs';
 	no warnings 'redefine';
@@ -76,7 +77,9 @@ sub markHiRes {
 		my $render = \&$name;
 		*$name = sub {
 			my $row = $render->(@_);
-			$row->{itemActions}->{info}->{fixedParams}->{hires} = 1 if grep { $_ eq 'HIRES_LOSSLESS' } @{($_[0]->{mediaMetadata} || {})->{tags} || []};
+			my %tags = map { $_ => 1 } @{($_[0]->{mediaMetadata} || {})->{tags} || []};
+			my $format = $tags{HIRES_LOSSLESS} ? 'hires' : $tags{LOSSLESS} ? 'lossless' : '';
+			$row->{itemActions}->{info}->{fixedParams}->{$format} = 1 if $format;
 			return $row;
 		};
 	}

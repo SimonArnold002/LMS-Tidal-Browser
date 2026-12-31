@@ -577,9 +577,9 @@
   var S = null, REC = new WeakMap(), DRAWN = null;
   function reset() { S = { tab: 'home', page: 'home', part: 'you', q: '', sort: '', list: null, rel: null, art: null, search: '', info: false, text: '', top: 0 }; }
   function body() { return R.querySelector('.qb'); }
-  // What scrolls the lists on view: on a wide album or artist, its own list (a biography: its text); else the page.
+  // What scrolls the lists on view: on a wide album or artist, its own list (a biography: its text, but in a low window); else the page.
   function scroller() {
-    var l = R.querySelector('.qmain .rlist.bio .rtext') || R.querySelector('.qmain .rlist');
+    var l = R.querySelector('.qroot:not(.low) .qmain .rlist.bio .rtext') || R.querySelector('.qmain .rlist');
     return l && l.scrollHeight > l.clientHeight + 1 ? l : body();
   }
   // A step's record: the step on view's (its tab, Home's part), what the step opens, no reads yet; the step on view keeps its
@@ -924,12 +924,12 @@
       return '<div class="xbody">' + xbody() + '</div>';
     });
   }
-  // The tools of a list or an album: the ⋮ that holds them, and the field its Search within opens.
+  // The tools of a list, an album or an artist: the ⋮ that holds them, and the field its Search within opens.
   function withinHtml() {
     return '<label class="qfield within">' + svgi('text-search') + '<input type="search" placeholder="' + esc(tr('Search within')) + '" aria-label="' + esc(tr('Search within')) + '" value="' + esc(S.q) + '">' +
       '<button class="ib wclr" type="button" aria-label="' + esc(tr('Clear')) + '"' + (S.q ? '' : ' hidden') + '>' + mi('close') + '</button></label>';
   }
-  function toolsHtml() { return CUR || S.page === 'release' ? withinHtml() + xmoreBtn() : ''; }
+  function toolsHtml() { return CUR || S.page === 'release' || S.page === 'artist' ? withinHtml() + xmoreBtn() : ''; }
   function xmoreBtn() {
     return '<button class="pick ib xmore" type="button" aria-haspopup="menu" aria-expanded="false"' + named(tr('More')) + '>' + mi('more_vert') + '</button>';
   }
@@ -969,11 +969,12 @@
     fill(b, xbody());
     markClear();
   }
-  // the words of search within changed: a list, or an album's tracks
+  // the words of search within changed: a list, an album's tracks, or an artist's rows
   function qChanged() {
-    if (S.page !== 'release') { redrawX(); return; }
+    if (S.page !== 'release' && S.page !== 'artist') { redrawX(); return; }
     markClear();
     if (S.info) { toggleInfo(); return; }
+    if (S.page === 'artist') { artFilter(); return; }
     fill(R.querySelector('.qmain .rlist'), relMain());
   }
   // Search within's ✕: there while it holds words.
@@ -988,8 +989,8 @@
   var REL = null;   // the album on view: { it, tracks }
   // A genre: its menu; a mood: its playlists.
   function openExplore(it, ev) { openList({ addr: it.addr, page: it.kind === 'genre' ? 'menu' : 'list', title: it.title, kind: 'pl', of: S.tab }, ev); }
-  // A list opened on its own page, in the sort kept for it.
-  function openList(l, ev) { tap(l.addr, { page: l.page, list: l, sort: keptSort(l) }, ev); }
+  // A list opened on its own page, in the sort kept for it, an artist's on the words searched within.
+  function openList(l, ev) { tap(l.addr, { page: l.page, list: l, sort: keptSort(l), q: S.page === 'artist' && !S.info ? S.q : '' }, ev); }
   // An album's title in the bar is the section it was opened from (its row's name, a list's, the artist's latest release)
   function openRelease(it, from, ev) { tap(it.addr, { page: 'release', rel: { it: it, from: from } }, ev); }
   function sectionOf(el) {
@@ -1000,8 +1001,8 @@
     var rel = S.rel, id = tidalId(rel.it);
     return items('tidalbrowser', ['album:' + id]).then(function (r) {
       REL = { it: rel.it, tracks: listOf(r).items };
-      beside(albumFacts(id), function () {
-        R.querySelector('.rinfo').innerHTML = relFacts();
+      beside(albumFacts(id).catch(function () { return {}; }), function (f) {   // (failed: the tracks and format, known without it)
+        R.querySelector('.rinfo').innerHTML = relFacts(f);
         sizeRel();
       });
       return relHtml();
@@ -1040,9 +1041,9 @@
   function openInfo() {
     if (S.info) { toggleInfo(); return; }
     var art = S.page === 'artist', it = (art ? S.art : S.rel).it;
-    reading(view.current, tidalText((art ? 'bio:' : 'review:') + tidalId(it)), function (text) { S.text = text; toggleInfo(); });
+    reading({ id: view.current.id }, tidalText((art ? 'bio:' : 'review:') + tidalId(it)), function (text) { S.text = text; toggleInfo(); });
   }
-  // An album's or an artist's own pieces: its ⓘ (Review, Biography), its title's line (with its ⋮), the text ⓘ shows and the
+  // An album's or an artist's own pieces: its ⓘ (Review, Biography), an album's title's line (with its ⋮), the text ⓘ shows and the
   // Close at its foot.
   function infoName() { return S.page === 'artist' ? tr('Biography') : tr('Review'); }
   function infoBtn() {
@@ -1065,14 +1066,17 @@
       '</div>' +
       '<div class="rmain"><div class="rlist' + (S.info && cls ? ' bio' : '') + '">' + main + '</div></div></div>';
   }
-  function relHtml() { return viewHtml('', REL.it, playPills(REL.it.addr.mat), relFacts(), relMain()); }
-  // (a line of its own for each fact from the start, empty until it is read: nothing moves when they come)
-  function relFacts() {
-    var it = REL.it, f = S.facts || {}, n = REL.tracks.length, line = function (h) { return '<div class="rsub' + (/rlink/.test(h) ? ' rlinks' : '') + '">' + (h || '&nbsp;') + '</div>'; };
+  function relHtml() { return viewHtml('', REL.it, playPills(REL.it.addr.mat), relFacts(S.facts), relMain()); }
+  // An album's links, each a pill with its icon (cls: what a tap opens), off until its address is read
+  function linkPill(cls, icon, name, on, attr) {
+    return '<button class="rlink ' + cls + '" type="button"' + (on ? attr || '' : ' disabled') + '>' + mi(icon) + '<span>' + esc(name) + '</span></button>';
+  }
+  // (the line and both pills have their room from the start: nothing moves when the facts come)
+  function relFacts(f) {
+    var it = REL.it, n = REL.tracks.length, p = it.addr.mat.actions.more.params, format = p.hires ? 'Hi-Res Lossless' : p.lossless ? 'Lossless' : '';   // (Plugin.pm's markHiRes)
     return titleHtml(it) +
-      '<div class="rart">' + (f.artist ? '<span class="rlink" data-artist="' + esc(f.artist) + '">' + esc(it.sub) + '</span>' : esc(it.sub)) + '</div>' +
-      line(esc(f.year)) + line(n + ' ' + (n === 1 ? tr('track') : tr('tracks')) + (f.length ? ' · ' + esc(f.length) : '')) +
-      line(f.url ? '<span class="rlink rtidal">TIDAL</span>' : '');
+      '<div class="rsub">' + (f ? [f.year, n + ' ' + (n === 1 ? tr('track') : tr('tracks')), f.length, format].filter(Boolean).map(function (x) { return '<span class="rfact">' + esc(x) + '</span>'; }).join(' · ') : '&nbsp;') + '</div>' +
+      '<div class="rlinks">' + linkPill('rwho', 'person', it.sub, f && f.artist, ' data-artist="' + esc(f && f.artist) + '"') + linkPill('rtidal', 'open_in_new', 'TIDAL', f && f.url) + '</div>';
   }
   // The tracks: Material's album rows (the number where the cover would be); an artist line on every track or none (none when
   // each is the album's artist). Search within: the tracks it matches.
@@ -1103,45 +1107,76 @@
       H = uprightAt.h;
     }
     R.style.setProperty('--rfh', (H - 16) + 'px');
-    // Wide: the same cover for every album at this size (not sized by its facts), in whole track rows, three fewer than
-    // the frame holds over a fact block, less the gap above the pills (as upright), so they sit on a track row; the gap
-    // under them is the gap above.
+    // Wide: the same cover for every album and artist at this size (not sized by what is on the page), in whole track rows,
+    // three fewer than the frame holds over a fact block, less the gap above the pills (as upright), so they sit on a track
+    // row; the gap under them is the gap above.
     var w = wide ? Math.max(4, Math.round(Math.min(W * 0.4, H - 16 - REL_FACTS) / ROW) - 3) * ROW - BAR_GAP : Math.min(360, Math.round(H * 0.45), side.clientWidth);
     var cover = function (n) { w = n; R.style.setProperty('--rcw', n + 'px'); };
     cover(w);
     var bar = side.querySelector('.rbar'), last = side.querySelector('.rinfo').lastElementChild, art = rel.classList.contains('art');
-    // the pills' width in a row, as icons or with their words (page.css .rside > .rbar gap: 8)
-    var pillsWidth = function (icons) { bar.classList.toggle('ic', icons); return [].reduce.call(bar.children, function (n, x) { return n + x.offsetWidth + 8; }, -8); };
+    // the width of a full row of pills (Play, Shuffle where Material's setting has it, Append, Next, the info button),
+    // whichever of them this page has. how: '' with their words, ' tight' closer in, ' ic' as icons (page.css .rbar)
+    var pillsWidth = function (how) {
+      var all = document.createElement('div');
+      all.className = 'rbar rfull' + how;
+      all.innerHTML = playPills({ menu: [PLAY_ACTION, INSERT_ACTION, PLAY_SHUFFLE_ACTION] }) + infoBtn();
+      side.appendChild(all);
+      var n = all.offsetWidth;
+      all.remove();
+      return n;
+    };
+    // the height of what stands under an artist's pills: the latest release and its heading
+    var artistFoot = function () {
+      var f = document.createElement('div');
+      f.className = 'rinfo rfull';
+      f.innerHTML = '<div class="rlatest"><div class="rlab">A</div><div class="gi"></div></div>';
+      side.appendChild(f);
+      var n = f.offsetHeight + 8;   // (its margin, as page.css .rinfo)
+      f.remove();
+      return n;
+    };
+    // an artist's latest release: its tile (width, height), or its words beside its cover (page.css .lrow)
+    var t = matTile(true), latest = function (row, width, height) {
+      R.classList.toggle('lrow', row);
+      R.style.setProperty('--lw', width + 'px');
+      R.style.setProperty('--lh', height + 'px');
+      R.style.setProperty('--lrl', height < 2 * ROW ? 1 : 2);   // the lines its title and artist may each take beside the cover
+    };
+    latest(false, t.w, t.h);
     if (wide) {
-      // never narrower than its pills WITH their words (desktop's look) while the frame still holds the cover over the facts
-      var words = pillsWidth(false);
-      var room = Math.floor((H - 16 - REL_FACTS) / ROW) * ROW - BAR_GAP, wr = Math.ceil((words + BAR_GAP) / ROW) * ROW - BAR_GAP;
-      if (w < wr && wr <= room) { cover(wr); }
-      // never narrower than its pills as icons (a short frame); an album's in whole rows, as above
-      var need = pillsWidth(true);
-      if (w < need) { cover(art ? need : Math.ceil((need + BAR_GAP) / ROW) * ROW - BAR_GAP); }
-      // an artist: its side (name, counts, the latest release) is longer than an album's facts: the photo gives up
-      // what would run past the frame's foot, down to its pills' width; shorter still, the latest release heads the lists
-      var lat = art && rel.querySelector('.rlatest');
-      if (lat && lat.parentNode !== side.querySelector('.rinfo')) { side.querySelector('.rinfo').appendChild(lat); }
-      var over = lat ? lat.getBoundingClientRect().bottom - rel.getBoundingClientRect().top - (H - 16) : 0;
-      if (over > 0 && w - Math.ceil(over) >= need) { cover(w - Math.ceil(over)); }
-      else if (over > 0) { rel.querySelector('.rmain').insertBefore(lat, rel.querySelector('.rlist')); }
+      // never narrower than its pills with their words, closer in if need be, while the frame still holds the cover over the
+      // facts; nor than its pills as icons; in whole rows, as above
+      var rows = function (n) { return Math.ceil((n + BAR_GAP) / ROW) * ROW - BAR_GAP; };
+      var room = Math.floor((H - 16 - REL_FACTS) / ROW) * ROW - BAR_GAP, need = rows(pillsWidth(' ic'));
+      var least = [rows(pillsWidth('')), rows(pillsWidth(' tight')), need].filter(function (n) { return n <= room; })[0] || need;
+      if (w < least) { cover(least); }
+      // never so big that an artist's latest release would run past the foot under it (album or artist, the same size); where
+      // its tile leaves too little for the pills, a song row's height is kept for it
+      var most = function () { return Math.floor((H - 8 - bar.offsetHeight - artistFoot()) / ROW) * ROW - BAR_GAP; };
+      if (most() < least) { latest(true, t.w, ROW); }
+      if (w > most()) { cover(Math.max(most(), need)); }
+      // then it fills the height left: its tile, or its words beside its cover (120px for them) where the tile would be
+      // smaller than a row's and that gives the bigger cover
+      latest(true, t.w, ROW);
+      var left = H - 16 - w - BAR_GAP - bar.offsetHeight - artistFoot() + ROW, words = t.h - t.w;
+      var under = Math.min(left - words, w), beside = Math.min(left, w - 163);
+      if (under >= t.w || under >= beside) { latest(false, under, under + words); } else { latest(true, t.w, Math.max(ROW, beside)); }
     } else {
-      var lt = art && rel.querySelector('.rmain > .rlatest');
-      if (lt) { side.querySelector('.rinfo').appendChild(lt); }
       // upright too: the cover as wide as its pills WITH their words (desktop's look) where the side holds them; else icons
-      var wd = pillsWidth(false);
+      var wd = pillsWidth('');
       if (w < wd && wd <= side.clientWidth) { cover(wd); }
     }
-    bar.classList.remove('ic');
-    bar.classList.toggle('ic', bar.scrollWidth > bar.clientWidth + 1);
-    // Wide: the list ends on the track row level with the facts' last line (an artist's lists: at the page's foot).
+    bar.classList.remove('tight', 'ic');
+    ['tight', 'ic'].forEach(function (c) { if (bar.scrollWidth > bar.clientWidth + 1) { bar.classList.remove('tight'); bar.classList.add(c); } });
+    // Wide, the side taller than the window: the whole page scrolls as one (page.css .short), one scroll bar
+    R.classList.toggle('short', wide && !!last && last.getBoundingClientRect().bottom - rel.getBoundingClientRect().top > H - 8);
+    R.classList.toggle('low', H < 324 + t.h);   // too low for the biography's own box over Close and Similar Artists, a row of tiles (page.css .low)
+    // Wide: the list ends on the track row level with the foot of the facts (an artist's lists: at the page's foot).
     var list = rel.querySelector('.rlist');
     if (art) { R.style.setProperty('--rlh', 'none'); return; }
     if (!wide || !last) { return; }
     var lr = last.getBoundingClientRect();
-    R.style.setProperty('--rlh', (Math.floor(((lr.top + lr.bottom) / 2 - list.getBoundingClientRect().top) / ROW) + 1) * ROW + 'px');
+    R.style.setProperty('--rlh', (Math.floor((lr.bottom - 12 - list.getBoundingClientRect().top) / ROW) + 1) * ROW + 'px');
   }
   var ROW = 47, REL_FACTS = 218, BAR_GAP = 8;   // BAR_GAP: page.css .rside > .rbar margin-top
   // ⓘ: the review (an artist's biography) in the lists' place, brought into view; Close puts the page back where it was.
@@ -1162,6 +1197,7 @@
       infoAt = null;
       m.scrollTop = was.list;
       body().scrollTop = was.page;
+      if (art && S.q) { artFilter(); }
     }
   }
 
@@ -1177,16 +1213,32 @@
         if (my !== S) { return; }   // (another step is on view: dropped, as Material drops a late read)
         var latest = d.items[0];
         ART = rows;
-        return viewHtml(' art', it, playPills(at(rows[0]).mat), titleHtml(it) +
+        return viewHtml(' art', it, playPills(at(rows[0]).mat),
           (latest ? '<div class="rlatest"><div class="rlab">' + esc(tr('Latest release')) + '</div>' + tileHtml(latest) + '</div>' : ''), artMain());
       });
     });
   }
   // its lists; the biography in their place, over Similar Artists
   function artMain() { return S.info ? infoHtml() + rowsHtml(ART.slice(-1)) : rowsHtml(ART); }
+  // Search within an artist: each of its lists read whole on the first word typed (once), its matches in its row; a row with
+  // none goes. scrollTo: where Back left it, set once the rows are in.
+  var artSeq = 0;
+  function artFilter(scrollTo) {
+    var my = ++artSeq, list = R.querySelector('.qmain .rlist');
+    if (!list) { return; }
+    if (!S.q) { fill(list, artMain()); return; }
+    Promise.all(ART.map(function (x) { return readList(at(x), LMS_BATCH_SIZE); })).then(function (all) {
+      if (my !== artSeq || !list.isConnected || S.info) { return; }   // (S.info: the biography is on view)
+      fill(list, all.map(function (d, i) {
+        var hit = d.items.filter(matches);
+        return shelfHtml(String(ART[i].text), at(ART[i]), { count: hit.length, items: hit });
+      }).join('') || none());
+      if (scrollTo) { scroller().scrollTop = scrollTo; }
+    }).catch(function (e) { if (my === artSeq && list.isConnected && !S.info) { fill(list, failHtml(e)); } });
+  }
   // An album's artist, by its id: our own menu's one row for it, tapped once read
   function openArtistId(id, ev) {
-    reading(view.current, items('tidalbrowser', ['artist:' + id], '', 1), function (r) { openArtist(tile(r.rows[0]), ev); });
+    reading({ id: view.current.id }, items('tidalbrowser', ['artist:' + id], '', 1), function (r) { openArtist(tile(r.rows[0]), ev); });
   }
 
   function stepName(s) { return s.page === 'search' ? s.search : s.page === 'list' || s.page === 'menu' ? s.list.title : s.page === 'release' ? s.rel.from : s.page === 'artist' ? s.art.it.title : TITLE; }
@@ -1207,23 +1259,32 @@
   function optHtml(i, name, on) {
     return '<div class="mitem" role="option" tabindex="-1" data-i="' + i + '" aria-selected="' + on + '"><span class="mi chk">check</span><span class="mt2">' + esc(name) + '</span></div>';
   }
-  // A list's tools in Material's ⋮: search within, the sort, the view; an album's: search within.
+  // A step's tools in Material's ⋮: search within; a list's sort and view; last, an album's or an artist's TIDAL favourites
+  // (STEPFAV: its row, read before the menu opens).
+  var STEPFAV = null;
   function moreHtml() {
     var it = function (i, icon, name, sub) {
       return '<div class="mitem xitem" role="menuitem" tabindex="-1" data-i="' + i + '">' + icon + '<span class="mt2">' + esc(name) + '</span>' + (sub ? '<span class="xsub">' + esc(sub) + '</span>' : '') + '</div>';
     };
     return it(0, svgi('text-search'), tr('Search within'), S.q) +
       (CUR ? it(1, mi('sort'), tr('Sort'), tr(SORTN[S.sort])) : '') +
-      (CUR && !CUR.songs ? it(2, svgi(gridOn() ? 'list' : 'grid'), tr('Toggle view')) : '');
+      (CUR && !CUR.songs ? it(2, svgi(gridOn() ? 'list' : 'grid'), tr('Toggle view')) : '') +
+      (STEPFAV ? it(3, mi(STEPFAV.icon), STEPFAV.title) : '');
   }
   function pickMore(i, at) {
     closeChooser();
     if (i === 0) { openWithin(); }
     if (i === 1) { showChooser('s', CUR.sorts.map(function (k, n) { return optHtml(n, tr(SORTN[k]), k === S.sort); }).join(''), at, true); }
     if (i === 2) { setGrid(!gridOn()); }
+    if (i === 3) { view.doTextClick(STEPFAV.row); }
   }
   function openMenu(btn) {
-    if (btn.classList.contains('xmore')) { showChooser('x', moreHtml(), btn, true); return; }
+    if (btn.classList.contains('xmore')) {
+      var of = S.page === 'artist' ? S.art.it : S.page === 'release' ? S.rel.it : null;
+      var open = function (row) { STEPFAV = row && favAct(row); showChooser('x', moreHtml(), R.querySelector('.xmore'), true); };
+      if (of && canFav(of.addr.mat)) { reading({ id: view.current.id }, favRow(of.addr.mat), open); } else { open(null); }
+      return;
+    }
     showChooser('p', PARTS.map(function (x, i) { return optHtml(i, tr(x[1]), x[0] === S.part); }).join(''), btn, false);
   }
   // A chooser shown (mode: p Home's part, x the ⋮, s sort), one of Material's menus while it shows (menuShown).
@@ -1459,6 +1520,7 @@
       body().scrollTop = 0;   // (a wide album's or artist's own list scrolls: the page behind it from its top)
       scroller().scrollTop = scrollTo || 0;
       settle();
+      if (page === 'artist' && S.q) { artFilter(scrollTo); }
       R.setAttribute('data-ready', '1');
     }).catch(function (e) {
       if (my !== seq || !R) { return; }

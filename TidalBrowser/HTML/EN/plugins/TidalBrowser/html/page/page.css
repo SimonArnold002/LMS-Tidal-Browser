@@ -1,8 +1,8 @@
 /* The TIDAL page inside Material (page.js), loaded into the page's shadow root: nothing here reaches Material's elements, and
    Material's styles never reach the page. Material's live colours and sizes come through its CSS variables. Classes on the
    page's root, set by page.js: Material's theme, touch and round-covers settings (dark, touch, square), the page's own widths
-   (narrow, mid, wide), a step in (sub), an album or an artist (relview), tiles too small for Play shuffled (noshuf-r,
-   noshuf-g). From Qobuz Browser's page.css, so the two pages match. */
+   (narrow, mid, wide), a step in (sub), an album or an artist (relview; sizeRel's low, short, lrow), tiles too small for
+   Play shuffled (noshuf-r, noshuf-g). From Qobuz Browser's page.css, so the two pages match. */
 
 .qroot {
   --bg: var(--background-color, #212121);
@@ -48,7 +48,7 @@
 
 /* ------------------------------------------------------------------ the top row */
 /* Material's subtoolbar: 48px, its back and home buttons (36px, 6px apart), its title (its font size x 1.25, bold) */
-.qtop { display: flex; align-items: center; flex: 0 0 48px; height: 48px; padding: 2px var(--gutter) 0 7px; position: relative; z-index: 20; }
+.qtop { display: flex; align-items: center; flex: 0 0 48px; height: 48px; padding: 2px 7px 0; position: relative; z-index: 20; }
 .qtop .ib { width: 36px; height: 36px; margin: 0 6px; }
 .qtop .apple-back { padding-left: 10px; }
 /* Material's back button takes 8px more room when its home button is not shown (its back-button class) */
@@ -107,7 +107,6 @@
 
 /* The top row's end: TIDAL's search on every step (its icon; open, its field), then a list's ⋮; open, its search within. */
 .qsearch { flex: none; position: relative; margin-left: 16px; }
-.qsearch .qsopen { display: inline-flex; margin: 0 -6px 0 0; }
 .qsearch.open .qsopen, .qsearch:not(.open) .qfield { display: none; }
 .qfield {
   display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 4px 0 12px;
@@ -253,12 +252,12 @@
 .lbtns { display: flex; align-items: center; visibility: hidden; }
 .lbtns img { margin-right: 8px; }
 .qroot:not(.touch) .trk:hover .lbtns { visibility: visible; }
-/* The tile's ⋮ (Material's .image-grid-btn menu-btn): at the foot of its words, at the right; while pointed at on a
+/* The tile's ⋮ (Material's .image-grid-btn menu-btn): level with its title, at the right; while pointed at on a
    computer, always on a touch screen. */
-.tmenu { position: absolute; right: -10px; bottom: 0; width: 32px; height: 32px; opacity: 0.7; visibility: hidden; }
-.tmenu .mi { font-size: 20px; }
+.tmenu { position: absolute; right: -10px; top: calc(var(--rw) + 2px + var(--std) * 0.75 - 13px); width: 26px; height: 26px; opacity: 0.7; visibility: hidden; }
+.tmenu .mi { font-size: var(--small-icon-size, 18px); }
 .qroot:not(.touch) .gi:hover .tmenu, .qroot.touch .tmenu { visibility: visible; }
-.trk .tmenu { position: static; }
+.trk .tmenu { position: static; margin-right: calc(-4px + (var(--overlay-sb-pad, 0px) * 1.25)); }   /* Material's .list-btn */
 /* A list row's ⋮: shown on the row pointed at with a mouse, always on a touch screen. */
 .qroot:not(.touch) .trk:hover .tmenu { visibility: visible; }
 
@@ -272,38 +271,60 @@
 .rside { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
 .rcov { position: relative; flex: 0 0 auto; width: var(--rcw); height: var(--rcw); border-radius: var(--cr); overflow: hidden; background: var(--hover); }
 .rcov img { width: 100%; height: 100%; object-fit: cover; display: block; }
-/* an artist's latest album under the facts: a tile as the rows' (centred upright, at the left when wide) */
-.rlatest { margin-top: 12px; display: flex; flex-direction: column; align-items: center; }
+/* an artist's latest release under the pills: a tile in its own size (page.js sizeRel; centred upright, at the left when wide) */
+.rlatest { --rw: var(--lw); margin-top: 12px; display: flex; flex-direction: column; align-items: center; }
 .qroot.wide .rlatest { align-items: flex-start; }
-.rmain > .rlatest { flex: none; margin: 0 0 12px; }   /* a short wide frame: the latest release heads the artist's lists */
-.rmain:has(> .rlist.bio) > .rlatest { display: none; }   /* the biography takes the lists' place, and their head's */
+.rinfo.rfull { position: absolute; visibility: hidden; }   /* page.js artistFoot */
 .rlatest .rlab { font-size: var(--std); color: var(--text); font-weight: bold; margin: 0 0 6px; }   /* a heading: the tile's title size, full colour */
-.rlatest .gi { height: var(--rh); }
+.rlatest .gi { height: var(--lh); }
+/* a short wide window (page.js sizeRel): the latest release's words beside its cover */
+.lrow .rlatest .gi { display: grid; grid-template: 1fr 1fr / calc(var(--lh) - 2px) minmax(0, 1fr) 26px; column-gap: 11px; width: var(--rcw); height: var(--lh); padding: 0; text-align: left; }
+.lrow .rlatest .cov { grid-area: 1 / 1 / 3 / 2; width: calc(var(--lh) - 2px); height: calc(var(--lh) - 2px); margin: 0; }
+.lrow .rlatest .git, .lrow .rlatest .gis { grid-column: 2; width: auto; margin: 0; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lrl); }
+.lrow .rlatest .gis { align-self: start; }
+.lrow .rlatest .git { align-self: end; }
+.lrow .rlatest .tmenu { grid-area: 1 / 3 / 3 / 4; align-self: center; position: static; }
+.lrow .rlatest .gbtns { display: none; }
 /* wide: an artist's biography in its own scrolling box, Close and Similar Artists under it; in a short window the whole scrolls */
 .qroot.wide .rel.art .rlist.bio { display: flex; flex-direction: column; height: 100%; }
 .qroot.wide .rel.art .rlist.bio .rbio { flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column; }
 .qroot.wide .rel.art .rlist.bio .rbio .rtext { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .qroot.wide .rel.art .rlist.bio .rbio > .ghdr, .qroot.wide .rel.art .rlist.bio > .rclose, .qroot.wide .rel.art .rlist.bio > .panel:not(.rbio) { flex: 0 0 auto; }
+/* too low a window for the text's own box: it scrolls with the rest, one scroll bar (page.js sizeRel) */
+.qroot.wide.low .rel.art .rlist.bio .rbio { flex: none; }
+.qroot.wide.low .rel.art .rlist.bio .rbio .rtext { overflow: visible; }
 .rcov .ph { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; font-size: 96px; opacity: 0.5; }
 /* the gap under the pills is the gap above them: the bar's own margin (page.js BAR_GAP) */
 .rinfo { margin-top: 8px; min-width: 0; max-width: 100%; align-self: stretch; }
 .rt { margin: 2px 0 2px; font-size: calc(var(--std) * 1.25); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
-/* The title's line, the album's ⋮ at its end (upright, a space as wide on the left keeps the title centred: the ⋮'s 32px
-   less the 6px it overhangs the line). */
+/* The title's line, the album's ⋮ at its end (upright, a space as wide on the left keeps the title centred: the ⋮'s 26px
+   less the 4px it overhangs the line). */
 .rtl { display: flex; align-items: flex-start; gap: 4px; }
 .rtl .rt { flex: 1; min-width: 0; }
-.rtl::before { content: ""; flex: 0 0 26px; }
+.rtl::before { content: ""; flex: 0 0 22px; }
 /* the ⋮ beside the title adds no height: the artist sits under the title */
-.rtl .tmenu { position: static; visibility: visible; flex: 0 0 auto; margin: -6px -6px -6px 0; }
-.rart { color: var(--active); line-height: 1.6; margin-bottom: 10px; }
-.rlink { cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
-.qroot:not(.touch) .rlink:hover { text-decoration-color: currentColor; }
+.rtl .tmenu { position: static; visibility: visible; flex: 0 0 auto; margin: calc(var(--std) * 0.78 - 11px) -4px -6px 0; }
 .rsub { font-size: var(--std); opacity: var(--sub-op); line-height: 1.6; }
-/* TIDAL's page: the artist line's colour. */
-.rsub.rlinks { opacity: 1; color: var(--active); }
+.rfact { white-space: nowrap; }   /* a line of facts wraps between them */
+/* The album's links, pills as Material's: its artist (tinted), then TIDAL's page (outlined). In the active colour with the
+   text's mixed in, readable in both themes. Taller on a touch screen. */
+.rlinks { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; }
+.qroot.wide .rlinks { justify-content: flex-start; }
+.rinfo .rlink {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; min-width: 0; max-width: 100%; margin: 0; padding: 0 12px 0 9px;
+  border: 1px solid var(--line); border-radius: 100px; background: transparent; color: color-mix(in srgb, var(--active) 45%, var(--text));
+  font-size: var(--small); white-space: nowrap; cursor: pointer;
+}
+.qroot.touch .rinfo .rlink { height: 36px; }
+.rinfo .rlink.rwho { border-color: transparent; background: color-mix(in srgb, var(--active) 12%, transparent); }
+.rinfo .rlink:disabled { cursor: default; }
+.rinfo .rlink.rtidal:disabled { visibility: hidden; }
+.qroot:not(.touch) .rinfo .rlink:enabled:hover { background: var(--hover); }
+.rlink .mi { font-size: 18px; }
+.rlink > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rmain { display: flex; flex-direction: column; min-width: 0; margin-top: 12px; }
 /* Material's pills (its album page's .context-button: 100px corners, no capitals): 36px high, 10px in, 78px at least, 1px
-   border in the list line's colour, its standard font, the 24px icon then the word; 8px apart. */
+   border in the list line's colour, its standard font, the 24px icon then the word. */
 .rbar { display: flex; align-items: center; height: 47px; flex: 0 0 auto; }
 .pill {
   display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 36px; min-width: 78px; padding: 0 10px; margin: 0;
@@ -314,6 +335,8 @@
 .pill .svgi { width: 24px; height: 24px; opacity: 1; }
 /* Material's ovals (its .context-button) throughout. Where their words don't fit (a cover too narrow for them),
    each keeps its oval with its icon alone. The review's ⓘ: an oval with its icon, in the active colour while shown. */
+.rbar.tight .pill { min-width: 0; padding: 0 5px; gap: 2px; }
+.rside > .rbar.tight { gap: 2px; }
 .rbar.ic .pill { min-width: 0; }
 .rbar.ic .pill > span:last-child:not(:first-child) { display: none; }
 .rbar > .pill { flex: 0 0 auto; }
@@ -331,11 +354,14 @@
 .rtext p { margin: 8px 0; }
 /* The pills under the cover, spread across its width: the first at its left edge, the ⓘ ending at its right. Upright,
    centred with the cover; wide, one track row high (the cover is whole rows). */
-.rside > .rbar { align-self: center; width: var(--rcw); justify-content: space-between; gap: 8px; margin-top: 8px; }
+.rside > .rbar { align-self: center; width: var(--rcw); justify-content: space-between; gap: 4px; margin-top: 8px; }
+.rside > .rbar.rfull { position: absolute; visibility: hidden; width: max-content; }   /* page.js pillsWidth */
 .qroot.wide .rside > .rbar { align-self: flex-start; }
 /* The review's foot: Close, centred. */
 .rclose { display: flex; justify-content: center; padding: 16px 0 8px; }
 .qroot.wide .rel { margin-left: 8px; display: grid; grid-template-columns: var(--rcw) minmax(0, 1fr); gap: 0 24px; height: var(--rfh); }
+/* An album's facts keep to one line beside a small cover: their column is wider than it */
+.qroot.wide .rel:not(.art) { grid-template-columns: max(var(--rcw), min(375px, 40%)) minmax(0, 1fr); }
 .qroot.wide .rel > .rside { align-items: flex-start; text-align: left; height: var(--rfh); }
 .qroot.wide .rtl::before { display: none; }
 .qroot.wide .rel > .rmain { margin-top: 0; height: var(--rfh); }
@@ -345,6 +371,10 @@
 .qroot.wide .rel .rlist { padding-bottom: clamp(0px, 60px - var(--rfh) + var(--rlh), 60px); }
 .qroot.wide .rel.art .rlist { padding-bottom: 68px; }
 .qroot.wide .rel:not(.art) .tracks { padding-bottom: 0; }   /* the list's height is whole rows */
+/* The side (an album's or an artist's) taller than the window (page.js sizeRel): the list scrolls with the page, not by itself */
+.qroot.relview.wide.short .qmain { padding-bottom: 68px; }
+.qroot.wide.short .rel, .qroot.wide.short .rel > .rside, .qroot.wide.short .rel > .rmain { height: auto; }
+.qroot.wide.short .rel .rlist { max-height: none; overflow: visible; padding-bottom: 0; }
 
 /* Material's grey card (its list-active colour): on an item while Material's menu for it shows, and on what was tapped
    while Material loads the step it opens. */
@@ -355,6 +385,7 @@
 .qsearch.open, .within.open { position: absolute; left: 55px; right: var(--gutter); top: 5px; z-index: 2; margin: 0; background: var(--bg); }
 .within.open::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 19px; background: var(--hdr); }
 /* A step's tools in Material's ⋮, a plain icon as Material's, no outline, open or not. */
+.qtop .xmore .mi { font-size: 24px; opacity: 1; }
 .qtop .xmore.on .mi { color: var(--active); }
 .qroot .qtop .xmore { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 50%; border-color: transparent; background: transparent; color: var(--text); }
 .xitem .mi, .xitem .svgi { font-size: 20px; width: 20px; opacity: 0.7; }

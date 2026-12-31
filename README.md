@@ -11,7 +11,7 @@ A more modern Material interface for the TIDAL streaming service plugin.
 | **Home** | For You and Staff Picks, with your mixes and suggested new albums first |
 | **Explore** | Genres, moods, and TIDAL's New, Recommended, Top 20 and Exclusive |
 | **Collection** | Your saved mixes, playlists, albums, songs and artists |
-| **Album pages** | Cover, facts and tracks, with the review where TIDAL has one |
+| **Album pages** | Cover, format, facts and tracks, with the review where TIDAL has one |
 | **Artist pages** | Photo, biography, top tracks, releases and similar artists |
 | **Search** | TIDAL's top hit, then playlists, artists, albums and songs |
 | **Lists your way** | Sort, search within, grid or list, with each section's sort remembered |
@@ -52,7 +52,7 @@ The mixes, playlists, albums, songs and artists you have saved in TIDAL.
 
 ### Albums
 
-Play, append or play next from under the cover. The info button opens the review, and the ⋮ menu holds the rest, TIDAL favourites included.
+Play, append or play next from under the cover. The details show the format, Lossless or Hi-Res Lossless, with buttons for the artist and TIDAL's page below. The info button opens the review, and the ⋮ menu holds the rest, TIDAL favourites included.
 
 <img src="docs/images/desktop-album.jpg" width="408" alt="An album page: cover, play buttons, facts and tracks"> <img src="docs/images/desktop-review.jpg" width="408" alt="The album review">
 
@@ -60,7 +60,7 @@ Play, append or play next from under the cover. The info button opens the review
 
 ### Artists
 
-Top tracks, albums, singles and EPs, with the biography and similar artists behind the info button.
+The latest release, top tracks, albums, singles and EPs, with the biography and similar artists behind the info button. The ⋮ menu has search within and TIDAL favourites.
 
 <img src="docs/images/desktop-artist.jpg" width="408" alt="An artist page"> <img src="docs/images/desktop-biography.jpg" width="408" alt="The artist biography, with similar artists below it">
 
@@ -111,6 +111,10 @@ If Material is on your Home Screen as an app, close it fully and open it again.
 Refresh the same way after an update.
 
 Open the plugin from **Apps → TIDAL Browser**.
+
+## Credits
+
+- [HuibSmeets](https://github.com/HuibSmeets): the look of the buttons under an album's cover, adapted from their fork of Qobuz Browser.
 
 ## License
 
