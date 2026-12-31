@@ -40,7 +40,7 @@ Genres, moods, and TIDAL's New, Recommended, Top 20 and Exclusive. A genre opens
 
 The mixes, playlists, albums, songs and artists you have saved in TIDAL.
 
-<img src="docs/images/desktop-collection.jpg" width="832" alt="Collection, with a saved mix and a saved album">
+<img src="docs/images/desktop-collection.jpg" width="832" alt="Collection, with a saved mix">
 
 ### Lists
 
