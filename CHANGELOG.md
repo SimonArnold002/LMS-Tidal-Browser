@@ -3,6 +3,21 @@
 All notable changes to **TIDAL Browser** are listed here.
 Versions follow `MAJOR.MINOR.PATCH`.
 
+## 0.1.23 — 2027-01-01
+
+The page now sits inside Material's own, works with Material 6.6.0, and shows a biography at full length.
+
+### Improvements
+- Works with Material 6.6.0, its moving pages included. Material 6.5.1 and later still work.
+- The top bar is Material's own: its Back, Home and list of steps, with a list's count under its name.
+- Search and Search within open across the top bar, as Material's own search does.
+- On a computer, or a tablet on its side, an artist's biography shows in full and scrolls with Similar Artists. It no longer sits in a small box of its own.
+- A swipe on any cover changes no page on a tablet too, as in Material.
+
+### Fixes
+- In Material 6.6.0, the page no longer opens over a pinned queue.
+- The play buttons on a list's rows change colour as soon as you switch between a dark and a light theme.
+
 ## 0.1.20 — 2026-12-31
 
 A tidier album and artist page, one picture size throughout, the album's format, and TIDAL favourites in the ⋮ at the top.

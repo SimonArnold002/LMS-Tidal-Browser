@@ -1,27 +1,22 @@
-// TIDAL Browser: the TIDAL page inside Material (registered by Plugin.pm with Material 6.5.1's registerPluginJS; runs in
-// Material's own window). A tap on TIDAL Browser (Apps, My Music, a pin), or on an album or a mood of its shelves on Material's
-// Home (HomeExtras.pm), opens this page over Material's browse view; a tap on TIDAL itself still opens the TIDAL plugin's own
-// menu. The page is a layout: every tile and row is the plugin's row as Material parses it, and every tap, play and item menu
-// on it is Material's own (its click, itemAction and itemMenu). Every step of the page is one of Material's own: Material
-// reads it, keeps it in its history, and its Back restores it with no read. It is drawn in a shadow root, so Material's styles
-// and ours never meet; Material's colours and fonts reach it through its CSS variables. A Material without what this needs:
-// nothing here acts, and TIDAL Browser's menu says why. Adapted from Qobuz Browser's page.
+// TIDAL Browser: the TIDAL page inside Material, which loads this file and its look (page.css) for Plugin.pm (Material 6.5.1's
+// registerPluginJS and registerPluginCSS). A tap on TIDAL Browser (Apps, My Music, a pin), or on an album or a mood of its
+// shelves on Material's Home (HomeExtras.pm), opens the page in Material's browse page; a tap on TIDAL itself still opens the
+// TIDAL plugin's own menu. The page is a layout, in the box of Material's list and over that list; the toolbar above it, its
+// Back and Home, its loading sign, scroll bars and page moves are Material's own. Every tile and row is the plugin's row as
+// Material parses it, and every tap, play and item menu on it is Material's own (its click, itemAction and itemMenu). Every
+// step of the page (a list, an album, an artist, a search) is one of Material's own: Material reads it, keeps it in its
+// history, and its Back restores it with no read. A playlist or a mix opens on Material's own page; back from it, the page
+// shows again as it was. A Material without what this needs: nothing here acts, and TIDAL Browser's menu says why. From
+// Qobuz Browser's page.
 (function () {
   'use strict';
 
   // ------------------------------------------------------------------ Material's frame
-  // The page's styles: page.css beside this file (the same version), loaded into the page's shadow root.
-  var CSS_URL = (function () {
-    var s = document.currentScript && document.currentScript.src;
-    return s && /page\.js(\?|$)/.test(s) ? s.replace(/page\.js(?=\?|$)/, 'page.css') : '/plugins/TidalBrowser/html/page/page.css';
-  })();
-
   var view = null;      // Material's browse view
-  var host = null;      // the page's element (its shadow root holds the page)
-  var R = null;         // the page's root, in the shadow root
-  var away = false;     // Material shows another of its pages over the menu (an artist, a playlist): the page waits
-  var styled = false;   // its CSS is in
-  var LONGPRESS = null; // Material's long-press directive (lib/longpress.js), for the page's back arrow as on Material's
+  var BOX = null;       // the box of Material's list (its search button is in it too, and lies over the page)
+  var R = null;         // the page, in that box
+  var BAR = null;       // its two search fields, in Material's toolbar
+  var MENU = null;      // its menu (a step's tools, a sort, Home's part), beside Material's menus
 
   // TIDAL Browser's own menu (its app entry), not TIDAL's: TIDAL keeps its own menu.
   function isPageTop(command) {
@@ -44,151 +39,55 @@
     var shelf = lmsOptions.home3rdPartyExtraLists.filter(function (x) { return x.id === '3rdparty_' + c[0]; })[0];
     return { page: 'release', rel: { it: tile(row), from: shelf.title }, own: true };
   }
-  // The page's place: Material's browse area, its subtoolbar's top to its list's foot (on a phone both are fixed, outside
-  // #browse-view's own box), followed as they move (queue pinned, phone pages, window size). Hidden when Material hides them.
-  function browseArea() {
-    var v = document.getElementById('browse-view');
-    return [v.querySelector('.subtoolbar'), v.querySelector('.lms-list')];
+  // The page opened on a shelf's tile, over Home; Back closes it. Returns the step's item: a copy of the tile.
+  function openShelf(item, start) {
+    var m = Object.assign({}, item);
+    SRC.set(m, item);
+    openPage(m, start);
+    return m;
   }
-  var sized = false;
-  function place() {
-    if (!host) { return; }
-    var a = browseArea(), t = a[0].getBoundingClientRect(), l = a[1].getBoundingClientRect();
-    sized = !!(l.width && l.height);
-    host.style.left = l.left + 'px';
-    host.style.top = t.top + 'px';
-    host.style.width = l.width + 'px';
-    host.style.height = (l.bottom - t.top) + 'px';
-    var on = sized && styled && !away && !npShown();
-    host.style.display = on ? '' : 'none';
-    if (on) { layout(); } else { closeChooser(); }
-    searchBtn(on);
-  }
-  // Material's floating search button (its "Show search button" setting) over the page, as over its own views. In its
-  // desktop layout Material's own button is over the page (see openPage). A phone's lies inside Material's list, a layer of
-  // its own under the sub-toolbar the page covers, so no order shows it over the page: there the page puts a copy of
-  // Material's button (its element as Material draws it, styled by Material) in front, and a tap on it is a tap on Material's.
-  var fsb = null, fsbOf = '';
-  function searchBtn(on) {
-    var own = document.getElementById('browse-search-btn');
-    var want = on && !!own && !store.state.desktopLayout;
-    if (fsb && (!want || fsbOf !== own.outerHTML)) { fsb.remove(); fsb = null; }
-    if (!want || fsb) { return; }
-    fsbOf = own.outerHTML;
-    fsb = own.cloneNode(true);
-    fsb.removeAttribute('id');
-    fsb.addEventListener('click', function () {
-      var m = document.getElementById('browse-search-btn');
-      if (m) { m.click(); }
-    });
-    document.querySelector('.application').appendChild(fsb);
-  }
-  // Material's Now Playing over the browse area: a computer's expanded Now Playing or its track information.
-  // While either shows, the page steps aside; it is back as it was when they close. (A phone's are pages of their own:
-  // the browse area is hidden then.)
-  var np = null;
-  function npShown() {
-    if (!np) { np = componentNamed(view.$root, 'lms-now-playing'); }
-    // read in this order so Vue tracks all three (a phone keeps info.show set after its Now Playing page is left)
-    var large = !!np && !!(np.largeView || (np.info && np.info.show));
-    return store.state.desktopLayout && large;
-  }
-  function componentNamed(vm, name) {
-    for (var todo = [vm]; todo.length;) {
-      var c = todo.shift();
-      if (c.$options && c.$options.name === name) { return c; }
-      todo = todo.concat(c.$children || []);
-    }
-    return null;
-  }
-  // Material's floating queue (a computer's, not pinned): over the page, as over its own browse view (the page is under
-  // its level). A pinned queue lies beside the browse area, which the page follows.
-  function floatingQueue() {
-    var st = store.state, q = document.getElementById('queue-view');
-    return q && st.desktopLayout && st.showQueue && !st.pinQueue ? q : null;
-  }
-  // The page's choosers keep left of it.
-  function rightEdge() {
-    var q = floatingQueue();
-    return q ? Math.min(innerWidth, q.getBoundingClientRect().left || innerWidth - q.offsetWidth) : innerWidth;
-  }
-  var follow = new ResizeObserver(place);
 
-  // The page opened over Material's browse area, on Home; start: the step a Home shelf's tile opens it on.
+  // The page made for a step a tap opens; its reads start now, and it shows when Material shows the step (followMaterial).
+  // start: the step it opens on (a Home shelf's tile, drawn from Material's read of it); Home by default.
   function openPage(item, start) {
-    if (host) { closePage(); }
-    away = false;
-    styled = false;
-    host = document.createElement('div');
-    host.className = 'tzp';
-    // level 2 (measured in Material 6.5.1): over the browse view's own parts (a phone's subtoolbar 1), under its search button on a
-    // desktop (2 too, but later in the page), its floating queue (3), the drawer's shade (5), the drawer (6), its menus, dialogs
-    host.style.cssText = 'position:fixed; z-index:2; display:none;';
-    var sr = host.attachShadow({ mode: 'open' });
-    var link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = CSS_URL;
-    link.addEventListener('load', function () { styled = true; place(); });
-    link.addEventListener('error', function () { styled = true; place(); });
-    sr.appendChild(link);
-    // on a phone or a tablet, Material's own file for its scroll bars there
-    var bars = document.getElementById('scrollcss');
-    if (bars) { sr.appendChild(bars.cloneNode()); }
-    R = document.createElement('div');
-    R.className = 'qroot';
-    sr.appendChild(R);
-    build(start ? { title: 'TIDAL Browser' } : item);   // a shelf's tile: the page is still TIDAL Browser's
-    // inside Material's app element, which carries its theme (colours, Roboto); first in it, so what Material draws above
-    // its browse view at the page's level is above the page too: its loading sign, its floating search button (desktop)
-    var app = document.querySelector('.application');
-    app.insertBefore(host, app.firstChild);
-    browseArea().forEach(function (e) { follow.observe(e); });
-    follow.observe(host);
-    addEventListener('resize', place);
+    closePage();
+    build();
     reset();
     Object.assign(S, start);
     REC.set(item, S);
-    place();
-    // a shelf's tile is drawn from Material's read of it, when Material shows it (followMaterial)
-    if (start) { frame(S.page); R.querySelector('.qmain').innerHTML = loading(); } else { render(); }
+    if (!start) { render(); }
   }
 
   function closePage() {
-    if (!host) { return; }
-    // its menus leave Material's open menus, its back arrow Material's directive (its unbind, as Vue's on an element gone)
-    closeChooser();
-    var back = R && R.querySelector('.qback');
-    if (back && back.longpress) { LONGPRESS.unbind(back); }
+    if (!R) { return; }
+    closeChooser();   // its menu leaves Material's open menus
     follow.disconnect();
-    removeEventListener('resize', place);
-    host.remove();
-    host = null;
-    searchBtn(false);
-    R = null;
-    DRAWN = null;
+    [R, BAR, MENU].forEach(function (e) { e.remove(); });
+    R = BAR = MENU = DRAWN = null;
+    matFrame();
   }
 
-  // Material showing one of the page's steps: the page. Showing another page while a step is in its history (an album, a
-  // playlist opened from the page): the page waits, as it was. Anything else (Back out of it, Home, a search): it closes.
+  // Material shows one of the page's steps: the page shows it. It shows another of its pages, with a step of the page's in its
+  // history (a playlist opened from the page): the page waits, as it was. Anything else (Back out of it, Home, a search):
+  // the page closes.
   function followMaterial(current) {
-    if (!host) { return; }
     var rec = REC.get(current);
-    if (rec) {
-      looks();
-      if (away) { away = false; closeChooser(); place(); }
-      if (rec !== DRAWN) { enter(rec); }
-      return;
-    }
-    var kept = (view.history || []).some(function (h) { return h && REC.has(h.current); });
-    if (kept) {
-      away = true;
+    if (!rec && !(view.history || []).some(function (h) { return h && REC.has(h.current); })) { closePage(); return; }
+    if (!R) { if (!rec) { return; } build(); }   // the browser's Forward, to a step of a page closed since
+    if (R.hidden === !!rec) {
       closeChooser();
-      place();
-    } else {
-      closePage();
+      if (!rec) { S.top = scroller().scrollTop; }
+      R.hidden = BAR.hidden = !rec;
+      if (rec) { scroller().scrollTop = S.top; }   // as it was left
     }
+    matFrame();
+    if (rec && rec !== DRAWN) { enter(rec); } else if (rec) { bar(); }
   }
-  function shown() { return !!host && !away && host.style.display !== 'none'; }
+  function shown() { return !!R && !R.hidden; }
+  // The box of Material's list is what the page fills while it is on view (a phone's has its place already).
+  function matFrame() { BOX.toggleAttribute('data-tzbox', shown()); }
+  // The page's size changes with the box it is in (the window, the queue pinned): laid out again.
+  var follow = new ResizeObserver(function () { layout(); });
   // Material's grey card: the item Material is loading (its fetchingItem), as on its own lists
   // Material greys by id within its one list; the page's rows come from several reads whose ids repeat (Home's rows
   // each number theirs from 0), so the row greyed is the one Material is loading: the item its fetchItems took (a step's
@@ -209,65 +108,68 @@
     if (mat) { elsOf(mat).forEach(function (e) { e.classList.add(cls); }); }
   }
 
-  // Material's browse view: its fetchItems opens a menu, its goBack goes back. Wrapped for TIDAL Browser's menu and for the
-  // page's own steps only; anything else passes as it is.
+  // Material's browse view: its fetchItems opens a menu. Wrapped for TIDAL Browser's menu and for the page's own steps only;
+  // anything else passes as it is.
   function hook() {
     var el = document.getElementById('browse-view'), v = el && el.__vue__;
-    if (!v || !el.querySelector('.subtoolbar') || !el.querySelector('.lms-list') || !document.querySelector('.application') ||
-        ['fetchItems', 'goBack', 'refreshList', '$watch', 'click', 'itemAction', 'itemMenu', 'nextReqId', 'calcSizes',
-          'allowShuffle', 'entry', 'buildCommand', 'backBtnPressed', 'homeBtnPressed', 'showHistory'].some(function (f) { return typeof v[f] !== 'function'; }) ||
-        typeof ResizeObserver !== 'function' || typeof HTMLElement.prototype.attachShadow !== 'function' ||
+    if (!v || !el.querySelector('.subtoolbar') || !el.querySelector('.lms-list') ||
+        ['fetchItems', 'refreshList', '$watch', 'click', 'itemAction', 'itemMenu', 'nextReqId', 'calcSizes', 'allowShuffle', 'entry',
+          'doTextClick', 'changeLayout', 'handleScroll'].some(function (f) { return typeof v[f] !== 'function'; }) ||
+        typeof ResizeObserver !== 'function' ||
         typeof lmsCommand !== 'function' || typeof bus !== 'object' || typeof store !== 'object' ||
-        typeof store.commit !== 'function' || !(store.state.visibleMenus instanceof Set) ||
-        !(typeof Vue === 'function' && Vue.options && Vue.options.directives && Vue.options.directives.longpress)) {
+        typeof store.commit !== 'function' || !(store.state.visibleMenus instanceof Set)) {
       return false;
     }
     view = v;
-    LONGPRESS = Vue.options.directives.longpress;
-    var fetchItems = v.fetchItems, goBack = v.goBack, itemAction = v.itemAction;
-    // Material's Show image on a row of the page's own reads: the page's gallery (see gallery()); its search-within key: the
-    // page's (openWithin); anything else, Material's.
+    BOX = el.querySelector('#browse-list').parentNode;
+    var fetchItems = v.fetchItems, itemAction = v.itemAction;
+    // Material's Show image on a row of the page's own reads: the page's gallery (see gallery()); anything else, Material's.
     v.itemAction = function (act, item) {
       try {
         if (act === SHOW_IMAGE_ACTION && gallery(item)) { return; }
-        if (act === SEARCH_LIST_ACTION && shown()) { openWithin(); return; }
       } catch (e) { }
       return itemAction.apply(this, arguments);
     };
-    // The favourites row in Material's menu (favAct): sent as Material sends the one in More (its doTextClick)
-    var customAction = v.itemCustomAction;
-    v.itemCustomAction = function (act) { return act.row ? v.doTextClick(act.row) : customAction.apply(this, arguments); };
+    // The page's own buttons and its favourites row are Material's custom actions (bar, menuActs): Material runs their script
+    window.TidalBrowser = {
+      search: function () { if (!menuOpen()) { openSearch(true); } },   // (they leave the step be while a menu is open, as Material's do: browseHeaderAction)
+      more: function () { if (!menuOpen()) { openMore(); } },
+      favourite: function () { v.doTextClick(FAV.row); }
+    };
     v.fetchItems = function (command, item) {
-      var args = arguments;
+      var args = [].slice.call(arguments);
       try {
         // (a second tap while Material is still fetching is dropped by Material: no page for it either)
         if (v.fetchingItem === undefined) {
-          FETCH = item;
           var start = REC.has(item) ? null : shelfStep(command, item);   // (a step of the open page's own is never a new page)
-          if (start || isPageTop(command)) { openPage(item, start); }
-          // a shelf's album is read by its id, as every album of the page: its place in the shelf may have changed since
-          if (start && start.rel) { args = [{ command: ['tidalbrowser', 'items'], params: ['menu:tidalbrowser', 'album:' + tidalId(start.rel.it)] }, item]; }
+          if (start) {
+            args[1] = openShelf(item, start);
+            // a shelf's album is read by its id, as every album of the page: its place in the shelf may have changed since
+            if (start.rel) { args[0] = { command: ['tidalbrowser', 'items'], params: ['menu:tidalbrowser', 'album:' + tidalId(start.rel.it)] }; }
+          } else if (isPageTop(command)) { openPage(item); }
+          FETCH = args[1];
         }
       } catch (e) { }
       return fetchItems.apply(this, args);
     };
-    // Material's Back (browseGoBack; Esc, a phone's back and the page's back arrow all come to it): a load first (it stops
-    // it); then its search within (searchActive 2: closed, and that is all): the page's open field (TIDAL's search, search
-    // within) closes, and that is all; else Material's own Back.
-    v.goBack = function () {
+    // Material's search within its list (searchActive, 2), closed by its Back (browseGoBack: its back arrow, Esc, a phone's back
+    // and a finger from the edge all come to it) or by its next step: the page's field closes with it (openField); opened by its
+    // key: the page's opens
+    v.$watch('searchActive', function (n) {
       try {
-        if (v.fetchingItem === undefined && shown() && closeField()) { return; }
+        if (!shown()) { return; }
+        if (n !== 2) { closeWithin(true); openSearch(false); } else if (!isOpen(qField()) && !isOpen(wField())) { openWithin(); }
       } catch (e) { }
-      return goBack.apply(this, arguments);
-    };
+    });
     // Material's Esc or a phone's back with a menu open (main.js handleEsc): each of its menus closes; the page's too
-    bus.$on('closeMenu', function () { try { if (R) { closeChooser(); } } catch (e) { } });
-    // Material's Page Up and Page Down (browse-page.js, its 'keyboard' event and conditions): the page scrolled, as its list is
+    bus.$on('closeMenu', function () { try { closeChooser(); } catch (e) { } });
+    // Material's keys (browse-page.js, its 'keyboard' event and conditions) on the page while it is on view: search within (6.6.0
+    // asks for it only where its own toolbar has one), Page Up and Page Down
     bus.$on('keyboard', function (key, mod) {
-      if (store.state.openDialogs.length > 0 || menuOpen() || (!store.state.desktopLayout && store.state.page !== 'browse')) { return; }
-      if (mod || (key !== 'pageup' && key !== 'pagedown') || !shown()) { return; }
-      var b = scroller();
-      b.scrollBy(0, key === 'pageup' ? -b.clientHeight : b.clientHeight);
+      if (!shown() || store.state.openDialogs.length > 0 || menuOpen() || (!store.state.desktopLayout && store.state.page !== 'browse')) { return; }
+      if (mod === 'mod' && key === LMS_SEARCH_KEYBOARD) { openWithin(); }
+      if (!mod && key === 'pageup') { scroller().scrollBy(0, -1 * scroller().clientHeight); }
+      if (!mod && key === 'pagedown') { scroller().scrollBy(0, scroller().clientHeight); }
     });
     // Vuetify's click-outside for the page's menu (outside), on Material's app element as Vuetify puts it
     (document.querySelector('[data-app]') || document.body).addEventListener('click', function (e) { try { outside(e); } catch (x) { } }, true);
@@ -287,13 +189,17 @@
         reading(item, favRow(item), function (row) { FAV = { item: item, row: row }; itemMenu.apply(self, args); });
       };
       var parse = window.parseBrowseResp;
-      window.parseBrowseResp = function (data, parent) {
+      window.parseBrowseResp = function (data, parent, options, cacheKey) {
         var rec = null, rows = null;
         try { if (parent && REC.has(parent) && data && data.result) { rec = REC.get(parent); rows = copyRows(data.result); } } catch (e) { }
-        var resp = parse.apply(this, arguments);
+        // A step is read as the kind of item its row is, and shown as none: Material draws its plain toolbar for it, not its tall one
+        if (rec && SRC.has(parent)) { parent.stdItem = SRC.get(parent).stdItem; }
+        var resp = parse.call(this, data, parent, rec ? parseOpts() : options, cacheKey);
+        if (rec && SRC.has(parent)) { parent.stdItem = parent.altStdItem = undefined; }
         // A favourite added or removed (the menu's row, or the one in More): Collection's lists count it, or lose it
         try { var go = parent.actions.go; if (R && go.cmd[0] === 'tidal_action' && /^(add|remove)$/.test(go.cmd[1])) { favChanged(go.params, go.cmd[1] === 'add'); } } catch (e) { }
-        try { if (rec) { got(rec, data, rows, resp); if (rec === S && rec.next) { changed(rec); } } } catch (e) { }
+        // (the step on view read again: Material puts its own words in the toolbar)
+        try { if (rec) { got(rec, data, rows, resp); if (rec === S) { if (rec.next) { changed(rec); } else { v.$nextTick(bar); } } } } catch (e) { }
         return resp;
       };
     })();
@@ -314,12 +220,10 @@
     v.$watch('fetchingItem', function (f) {
       try { grey(); if (f === undefined) { if (S) { S.next = null; } followMaterial(v.current); } } catch (e) { }
     });
-    v.$root.$watch(function () {
-      var st = store.state;
-      // read always, so Vue tracks them; the last four: Material's floating search button as Material draws it
-      return [npShown(), st.darkUi, st.desktopLayout, st.showQueue, st.pinQueue, v.browseSearch, v.searchActive, v.darkSearchIcon, st.keyboardControl].join('|');
-    }, function () {
-      v.$nextTick(function () { try { place(); } catch (e) { } });   // after Material has drawn its button
+    // Material's theme changed between dark and light: the page's svg icons and its list rows' hover buttons in the new one's colour, as Material's own
+    v.$watch('darkUi', function () {
+      document.querySelectorAll('.tzroot .svg-list-img, .tztools .svg-list-img').forEach(function (e) { e.outerHTML = svg(e.dataset.svg); });
+      document.querySelectorAll('.tzroot .lbtns [data-svg]').forEach(function (e) { e.src = v.$options.filters.svgIcon(e.dataset.svg, v.darkUi, false); });
     });
     return true;
   }
@@ -336,13 +240,11 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  function mi(name) { return '<span class="mi">' + name + '</span>'; }
-  // Material's svg icon, painted by paintSvgs.
-  function svgi(name) { return '<span class="svgi" data-svg="' + name + '"></span>'; }
+  function mi(name) { return '<i class="material-icons">' + name + '</i>'; }
+  // One of Material's svg icons, in its colour for the theme (its svgIcon), with its class for one in a list
+  function svg(name) { return '<img class="svg-list-img" data-svg="' + name + '" alt="" src="' + view.$options.filters.svgIcon(name, view.darkUi) + '">'; }
   // A button's name (in Material's language), read out and shown pointed at.
   function named(name) { return ' aria-label="' + esc(name) + '" title="' + esc(name) + '"'; }
-  function touch() { return document.body.classList.contains('msk-is-touch'); }
-  function dark() { return store.state.darkUi !== false; }
 
   // ------------------------------------------------------------------ the plugin's lists
   // A row's address: its menu (tag), its item_id (an artist carries it in its go action) and, of our own menu, the list it
@@ -369,6 +271,9 @@
       !!resp.allowHoverBtns;
   }
   function hov(a) { return !!(a && a.hover); }
+  // The options of Material's parse, as for its own Home rows (ihe): without it, Material takes a list whose rows all have
+  // one picture for a radio app's, hides the pictures and gives it no grid.
+  function parseOpts() { return { ihe: true, pinned: view.options.pinned, sortFavorites: false }; }
   // A read of the plugin's menu (tag, q, item_id), n rows (none: all): each with the item Material makes of it (withMat). The step's own
   // read (Material's, LMS_BATCH_SIZE rows) is the step's: no second read of it.
   function items(tag, q, id, n) {
@@ -379,7 +284,7 @@
     cmd = cmd.concat(q);
     return lmsCommand(playerId(), cmd).then(function (x) {
       var data = (x && x.data) || {}, r = data.result || {}, rows = copyRows(r);
-      return pageRows(r, rows, parseBrowseResp(data, { id: 'tidalbrowser.read' }, view.options), tag, q);
+      return pageRows(r, rows, parseBrowseResp(data, { id: 'tidalbrowser.read' }, parseOpts()), tag, q);
     });
   }
   // The list a row opens, read by the row's address (at), n rows (none: all).
@@ -524,26 +429,20 @@
     view.itemMenu(addr.mat, addr.ix || 0, ev);
   }
   // Material's Show image: its gallery of the pictures in its own list for the step (view.items), from the item (by id),
-  // its play buttons acting on that list by position. A row of the page's own reads isn't in it (Home): the page opens
-  // Material's gallery on the row's own list (its panel), from the row, without the play buttons (they would act on
-  // Material's list). A row Material holds (a list's): Material's.
+  // its play buttons acting on that list by position. A row of the page's own reads isn't in it (Home): Material's own code
+  // for it is given the row's own list (its panel), without the play buttons (they would act on Material's list). A row
+  // Material holds (a list's): Material's.
   function gallery(item) {
     if (!shown() || !item || !item.image) { return false; }
     if ((view.items || []).some(function (x) { return x && x.id === item.id && x.title === item.title; })) { return false; }
-    var rows = [], at = -1, el = elsOf(item).pop();   // the last: the latest release is in the Albums row too
+    var rows = [], el = elsOf(item).pop();   // the last: the latest release is in the Albums row too
     if (!el) { return false; }
     var panel = el.closest('.panel');   // no panel (a page's own title): its picture alone
     (panel ? [].slice.call(panel.querySelectorAll('[data-r]')) : [el]).forEach(function (e) {
       var a = itemAt(e), x = a && a.mat;
-      if (!x || !x.image || rows.indexOf(x) >= 0) { return; }
-      if (x === item) { at = rows.length; }
-      rows.push(x);
+      if (x && rows.indexOf(x) < 0) { rows.push(x); }
     });
-    if (at < 0) { return false; }
-    var images = rows.map(function (x) {
-      return { url: x.image + (x.image.startsWith('material/playlists/') ? '&full=1' : ''), title: x.title + (x.subtitle === undefined ? '' : SEPARATOR + x.subtitle), index: undefined };
-    });
-    bus.$emit('dlg.open', 'gallery', images, at, false, undefined, 0);
+    browseItemAction({ $store: view.$store, items: rows.map(function (x) { return Object.assign({}, x, { menu: undefined, stdItem: undefined }); }) }, SHOW_IMAGE_ACTION, item);
     return true;
   }
   // A tap: Material's click on the row. next: the page's step it opens (a list, an album, an artist); none: Material's
@@ -577,9 +476,9 @@
   var S = null, REC = new WeakMap(), DRAWN = null;
   function reset() { S = { tab: 'home', page: 'home', part: 'you', q: '', sort: '', list: null, rel: null, art: null, search: '', info: false, text: '', top: 0 }; }
   function body() { return R.querySelector('.qb'); }
-  // What scrolls the lists on view: on a wide album or artist, its own list (a biography: its text, but in a low window); else the page.
+  // What scrolls the lists on view: on a wide album or artist, its own list; else the page.
   function scroller() {
-    var l = R.querySelector('.qroot:not(.low) .qmain .rlist.bio .rtext') || R.querySelector('.qmain .rlist');
+    var l = R.querySelector('.qmain .rlist');
     return l && l.scrollHeight > l.clientHeight + 1 ? l : body();
   }
   // A step's record: the step on view's (its tab, Home's part), what the step opens, no reads yet; the step on view keeps its
@@ -599,53 +498,48 @@
   }
 
   // ------------------------------------------------------------------ the page
-  var TITLE = 'TIDAL';   // the bar's title
   var TABS = [['home', 'Home'], ['explore', 'Explore'], ['coll', 'Collection']], PARTS = [['you', 'For You'], ['staff', 'Staff Picks']];
-  function build(item) {
-    TITLE = item && item.title || 'TIDAL';
-    R.innerHTML =
-      '<div class="qtop"><button class="ib qback" type="button"' + named(tr('Go back')) + '>' +
-        '<span class="mi' + (typeof IS_APPLE !== 'undefined' && IS_APPLE ? ' apple-back' : '') + '">' + (typeof BACK_ARROW === 'string' ? BACK_ARROW : 'arrow_back') + '</span></button>' +
-        '<button class="ib qhome" type="button" hidden' + named(tr('Go home')) + '>' + mi('home') + '</button>' +
-        '<span class="qtt"></span>' +
-        // TIDAL's search on every step: its icon (a tap opens the field)
-        '<div class="qsearch"><button class="ib qsopen" type="button"' + named(tr('Search TIDAL')) + '>' + mi('search') + '</button>' +
-          '<label class="qfield">' + mi('search') + '<input type="search" enterkeyhint="search" placeholder="' + esc(tr('Search TIDAL')) + '" aria-label="' + esc(tr('Search TIDAL')) + '">' +
-          '<button class="ib clr" type="button" aria-label="' + esc(tr('Clear')) + '">' + mi('close') + '</button></label></div>' +
-        '<div class="qxt"></div></div>' +
+  // A part of the page, put in its place.
+  function make(cls, into, html) {
+    var e = document.createElement('div');
+    e.className = cls;
+    e.innerHTML = html;
+    into.appendChild(e);
+    return e;
+  }
+  // A search field in Material's toolbar: its icon, its words, its ✕.
+  function field(cls, icon, name) {
+    return '<label class="qfield ' + cls + '" hidden>' + icon + '<input type="search" enterkeyhint="search" placeholder="' + esc(name) + '" aria-label="' + esc(name) + '">' +
+      '<button class="ib clr" type="button" aria-label="' + esc(tr('Clear')) + '">' + mi('close') + '</button></label>';
+  }
+  function build() {
+    R = make('tzroot', BOX,
       '<header class="qhead"><span class="qlogo" role="img" aria-label="TIDAL"></span></header>' +
       '<div class="qbar">' +
         '<div class="qfilter"><button class="pick gpick" type="button" aria-haspopup="listbox" aria-expanded="false">' +
-          '<span class="mi gi0">filter_list</span><span class="pt"></span>' + mi('arrow_drop_down') + '</button></div>' +
+          mi('filter_list') + '<span class="pt"></span>' + mi('arrow_drop_down') + '</button></div>' +
         '<nav class="qtabs" role="tablist">' +
           TABS.map(function (x) { return '<button class="qtab" role="tab" type="button" data-tab="' + x[0] + '">' + esc(tr(x[1])) + '</button>'; }).join('') + '</nav>' +
       '</div>' +
-      '<div class="qb"><main class="qmain"></main></div>' +
-      '<div class="qmenu" role="listbox" hidden></div>';
+      '<div class="qb grid-scroll"><main class="qmain"></main></div>');
+    var toolbar = document.querySelector('#browse-view .subtoolbar');
+    BAR = make('tztools', toolbar, field('qsearch', mi('search'), tr('Search TIDAL')) + field('within', svg('text-search'), tr('Search within')));
+    toolbar.prepend(BAR);   // first in it: page.css reaches Material's own field and buttons after it
+    MENU = make('tzmenu', document.querySelector('[data-app]'), '');
+    MENU.setAttribute('role', 'listbox');
+    R.hidden = BAR.hidden = MENU.hidden = true;
     bind();
-    // Material's back button (browse-page.js): its long-press directive (v-longpress:stop) calling its backBtnPressed (a
-    // press: Back; held 500ms: Home; neither while a menu is open); on iOS a plain click, backBtnPressed(false)
-    var back = R.querySelector('.qback');
-    if (typeof IS_IOS !== 'undefined' && IS_IOS) { back.addEventListener('click', function () { view.backBtnPressed(false); }); }
-    else { LONGPRESS.bind(back, { value: view.backBtnPressed, arg: 'stop', expression: 'backBtnPressed' }, { context: view }); }
+    follow.observe(R);
   }
 
-  // The page's look follows Material's: its theme, touch, round covers.
-  function looks() {
-    R.classList.toggle('dark', dark());
-    R.classList.toggle('touch', touch());
-    R.classList.toggle('square', store.state.roundCovers === false);
-    homeBtn();
-  }
-  // Material's home button: on a page two or more deep, the page's own steps counted as Material's pages are.
-  function homeBtn() { R.querySelector('.qhome').hidden = !(view.homeButton && (view.history || []).length > 1); }
   // The page's own widths, as classes, and its tiles' size; more or fewer tiles fit a row: drawn again.
   var lastW = 0;
   function layout(drawing) {
-    if (!R) { return; }
-    looks();
-    var W = R.clientWidth, H = R.clientHeight - R.querySelector('.qtop').offsetHeight;
+    var W = R ? R.clientWidth : 0, H = R ? R.clientHeight : 0;
+    if (!W) { return; }   // not shown
+    R.classList.toggle('square', store.state.roundCovers === false);   // Material's Round covers off
     R.classList.toggle('narrow', W < 720);
+    BAR.classList.toggle('narrow', W < 720);
     R.classList.toggle('mid', W >= 720 && W < 1100);
     R.classList.toggle('wide', W >= 600 && H > 0 && W / H >= 1.25);
     sizeTiles();
@@ -656,6 +550,20 @@
       if (rowMax() !== n && !drawing && (S.page === S.tab || S.page === 'search' || S.page === 'menu')) { render(body().scrollTop); }
     }
   }
+
+  // Material's toolbar for the step on view (Material keeps it with the step in its history): the step's name (the page's start:
+  // Material's name for it), under it a list's count (Material's); TIDAL's search; the step's tools in one ⋮.
+  function bar() {
+    if (!shown() || REC.get(view.current) !== S) { return; }
+    if (S.page !== S.tab) { view.headerTitle = stepName(S) || view.headerTitle; }
+    if (S.page !== 'list') { view.headerSubTitle = undefined; }
+    view.tbarActions = [];
+    view.currentActions = [{ title: tr('Search TIDAL'), icon: 'search', custom: true, script: 'TidalBrowser.search()' }]
+      .concat(canSearch() ? [{ title: tr('More'), icon: 'more_vert', custom: true, script: 'TidalBrowser.more()' }] : []);
+  }
+  function moreBtn() { return document.querySelector('#browse-view .browse-commands .toolbar-button:last-of-type'); }
+  // The ⋮ in the active colour while a search within is on.
+  function markMore() { BAR.classList.toggle('on', !!S.q); }
 
   // ---- tile sizes: Material's own (browse-page.js layoutGrid, its calcSizes called). A tile grows 5px at a time while the
   // preferred columns (4; 3 for Home on a phone) still fit the page's width, up to a cap set by the window's width.
@@ -700,10 +608,6 @@
   // kiosk mode hides it), Play shuffled (its allowShuffle; on a tile only where Material's tile is 180px tall or more:
   // sizeTiles), Play (not in party mode, nor where kiosk mode hides it); their titles Material's, their pictures its own
   // (its svgIcon: over a cover and on a row of its long-list layout always its dark pair, on a list row the theme's).
-  function hoverSrc(name, list) {
-    var d = !list || dark();
-    return '/material/svg/' + name + '?c=' + (d ? LMS_DARK_SVG : LMS_LIGHT_SVG) + '&c2=' + (d ? '333' : 'eee') + '&r=' + LMS_MATERIAL_REVISION;
-  }
   function kioskHides(act) { return !!LMS_KIOSK_MODE && HIDE_FOR_KIOSK.has(act); }
   function hoverHtml(m, list) {
     if (!m) { return ''; }
@@ -713,7 +617,7 @@
       [PLAY_SHUFFLE_ACTION, 'shuffle', 'other-btn shuf', 'hover-shuffle', view.allowShuffle(m)],
       [PLAY_ACTION, 'play', 'main-btn', 'hover-play', !party && !kioskHides(PLAY_ACTION)]]
       .filter(function (b) { return b[4]; }).map(function (b) {
-        return '<img class="' + b[2] + '" data-act="' + b[1] + '" alt="" title="' + esc(ACTIONS[b[0]].title) + '" src="' + hoverSrc(b[3], list) + '">';
+        return '<img class="' + b[2] + '" data-act="' + b[1] + '"' + (list ? ' data-svg="' + b[3] + '"' : '') + ' alt="" title="' + esc(ACTIONS[b[0]].title) + '" src="' + view.$options.filters.svgIcon(b[3], view.darkUi, !list) + '">';
       }).join('');
   }
   // Material's play buttons for a step, its toolbar's (browse-page.js; browse-functions.js handleListResponse): none in
@@ -722,17 +626,17 @@
   function playPills(m) {
     if (!m || queryParams.party) { return ''; }
     return (kioskHides(PLAY_ACTION) ? '' : pillHtml('data-pl="play"', mi('play_circle_outline'), 'Play', 'Play now')) +
-      (view.allowShuffle(m) ? pillHtml('data-pl="shuffle"', svgi('play-shuffle'), 'Shuffle', 'Play shuffled') : '') +
+      (view.allowShuffle(m) ? pillHtml('data-pl="shuffle"', svg('play-shuffle'), 'Shuffle', 'Play shuffled') : '') +
       (kioskHides(ADD_ACTION) ? '' : pillHtml('data-pl="add"', mi('add_circle_outline'), 'Append', 'Append to queue')) +
-      pillHtml('data-pl="insert"', svgi('playnext'), 'Next', 'Play next');
+      pillHtml('data-pl="insert"', svg('playnext'), 'Next', 'Play next');
   }
   // A pill: what a tap on it is found by (attr), its icon, its word, its title.
   function pillHtml(attr, icon, word, title) {
-    return '<button class="pill" type="button" ' + attr + (title ? ' title="' + esc(tr(title)) + '"' : '') + '>' + icon + '<span>' + esc(tr(word)) + '</span></button>';
+    return '<button class="qpill" type="button" ' + attr + (title ? ' title="' + esc(tr(title)) + '"' : '') + '>' + icon + '<span>' + esc(tr(word)) + '</span></button>';
   }
   // Material's Show image on a tile with a picture (its grid tile's other hover button, at the cover's foot)
   function imageBtn(it) {
-    return it.image && hov(it.addr) ? '<span class="gbtns gimg"><img class="other-btn" data-act="image" alt="" title="' + esc(ACTIONS[SHOW_IMAGE_ACTION].title) + '" src="' + hoverSrc('hover-expand', false) + '"></span>' : '';
+    return it.image && hov(it.addr) ? '<span class="gbtns gimg"><img class="other-btn" data-act="image" alt="" title="' + esc(ACTIONS[SHOW_IMAGE_ACTION].title) + '" src="' + view.$options.filters.svgIcon('hover-expand', view.darkUi, true) + '"></span>' : '';
   }
   // Material's custom actions in its menu on one of the page's items. Material's view holds one list, its read's (the
   // step's); the page's items come from several reads, so as the menu opens on one the list is that item's, by Material's
@@ -745,15 +649,15 @@
   }
   // TIDAL favourites, among those custom actions: an album, artist, playlist or song whose More is the TIDAL plugin's own.
   function canFav(m) { var a = m && m.actions && m.actions.more; return !!(a && a.cmd && a.cmd[0] === 'tidal_info' && m.menu && m.menu.indexOf(MORE_ACTION) >= 0); }
-  // The TIDAL plugin's Add or Remove row for it, the first of its More; null when the read fails.
+  // The TIDAL plugin's Add or Remove row for it, the first of its More, for Material to run (its doTextClick; the step stays: no
+  // nextWindow); null when the read fails.
   function favRow(m) {
     var p = m.actions.more.params;
     return items('tidal_info', ['type:' + p.type, 'id:' + p.id], '', 1).then(function (r) {
-      return r.rows.filter(function (x) { return x.actions && x.actions.go && x.actions.go.cmd[0] === 'tidal_action'; })[0] || null;
+      var row = r.rows.filter(function (x) { return x.actions && x.actions.go && x.actions.go.cmd[0] === 'tidal_action'; })[0];
+      return row ? { id: 'fav', title: row.text, actions: { go: { cmd: row.actions.go.cmd, params: row.actions.go.params } } } : null;
     }, function () { return null; });
   }
-  // That row as a custom action: its words; row: what its tap sends (the step stays: no nextWindow)
-  function favAct(row) { return { title: row.text, icon: 'favorite', row: { id: 'fav', title: row.text, actions: { go: { cmd: row.actions.go.cmd, params: row.actions.go.params } } } }; }
   // ACTS: the list Material's open menu shows; FAV: the favourites row of the item the menu opens on
   var ACTS = null, FAV = null;
   function menuActs(item) {
@@ -762,7 +666,7 @@
     var it = regOf(item);
     if (!it) { return; }
     ACTS = { base: view.itemCustomActions, list: matActs(it.addr.tag, it.kind === 'round' ? 'artist' : it.kind === 'track' ? 'track' : 'album', item).slice() };   // a copy: Material's own list is never changed
-    if (FAV && FAV.item === item && FAV.row) { ACTS.list.push(favAct(FAV.row)); }
+    if (FAV && FAV.item === item && FAV.row) { ACTS.list.push({ title: FAV.row.title, icon: 'favorite', script: 'TidalBrowser.favourite()' }); }
     view.itemCustomActions = ACTS.list;
   }
   // Material's own rules for an item's buttons (browse-page.js): its ⋮ where the item has a menu, its play buttons where
@@ -777,9 +681,12 @@
     return it.playable && hov(it.addr) ? '<span class="lbtns">' + hoverHtml(it.addr.mat, !long) + '</span>' : '';
   }
   var PH = { round: 'person', pl: 'queue_music', album: 'album', track: 'music_note', genre: 'category', mood: 'celebration' };
-  // An item's picture (src: at another size), its kind's icon where it has none. lazy: loaded as it comes into view.
-  function picHtml(it, lazy, src) {
-    return it.image ? '<img alt=""' + (lazy ? ' loading="lazy"' : '') + ' src="' + esc(src || it.image) + '" onerror="this.src=DEFAULT_COVER">' : '<span class="ph mi">' + PH[it.kind] + '</span>';
+  // The picture for a place bigger than Material's tiles: TIDAL's own, not the size Material's lists ask for.
+  function bigPic(src) { return changeImageSizing(src); }
+  // An item's picture (src: at another size), its kind's icon where it has none. lazy: loaded as it comes into view. round: an
+  // artist's in a list row (Material's own class for it)
+  function picHtml(it, lazy, src, round) {
+    return it.image ? '<img alt=""' + (lazy ? ' loading="lazy"' : '') + (round ? ' class="circular"' : '') + ' src="' + esc(src || it.image) + '" onerror="this.src=DEFAULT_COVER">' : '<i class="ph material-icons">' + PH[it.kind] + '</i>';
   }
   // An item as one of Material's list rows: its cover small, the title and subtitle, the hover buttons (a mouse), the ⋮.
   // long: a row of the step's own list where Material draws that list in its long-list layout (useRecyclerForLists: more
@@ -787,8 +694,8 @@
   function rowHtml(it, long) {
     var r = REG.push(it) - 1;
     return '<div class="trk' + (it.kind === 'round' ? ' round' : '') + '" data-r="' + r + '">' +
-      picHtml(it, true) +
-      '<span class="tx"><span class="t hr"><span>' + esc(it.title) + '</span>' + it.hires + '</span>' +
+      picHtml(it, true, '', it.kind === 'round') +
+      '<span class="tx"><span class="t hr"><span class="tt">' + esc(it.title) + '</span>' + it.hires + '</span>' +
       (it.sub ? '<span class="s">' + esc(it.sub) + '</span>' : '') + '</span>' +
       rowBtns(it, long) + menuBtn(it) + '</div>';
   }
@@ -802,7 +709,7 @@
   }
   function head(title, count, more, icon) {
     return '<div class="ghdr"><span class="hico">' + (icon ? mi(icon) : '') + '</span><span class="gt">' + esc(title) + '</span>' +
-      (count ? '<span class="n">' + count + '</span>' : '') + '<span class="grow"></span>' +
+      (count ? '<span class="n">' + count + '</span>' : '') + '<span class="spacer"></span>' +
       (more ? '<button class="more" type="button" data-more="' + esc(more.key) + '">' + esc(tr('More')) + '</button>' : '') + '</div>';
   }
   // Material's row: its first rowMax() tiles (songs: the first five), its icon what the first one is; More when the list holds
@@ -814,7 +721,7 @@
     var first = d.items[0].kind, kind = d.items.every(function (x) { return x.kind === first; }) ? first : 'mixed', shown = d.items.slice(0, shelfSize(kind));
     var more = menu || d.all || d.count > shown.length ? { key: String(MORE.push({ addr: menu || d.all || a, page: menu ? 'menu' : 'list', title: title, kind: kind, of: S.page === 'artist' ? 'artist' : S.page === 'search' ? '' : S.tab }) - 1) } : null;
     return '<section class="panel">' + head(title, d.all ? 0 : d.count, more, PH[first]) +
-      (kind === 'track' ? '<div class="tracks">' + shown.map(function (x) { return rowHtml(x); }).join('') + '</div>' : '<div class="scroller">' + shown.map(tileHtml).join('') + '</div>') + '</section>';
+      (kind === 'track' ? '<div class="tracks">' + shown.map(function (x) { return rowHtml(x); }).join('') + '</div>' : '<div class="scroller grid-scroll">' + shown.map(tileHtml).join('') + '</div>') + '</section>';
   }
   // A row read only when it comes into view, as Material reads a list only when it is opened: its heading and Material's
   // dots until then. LAZY: what each placeholder reads (cleared with each drawing); settle() watches the new ones.
@@ -909,7 +816,7 @@
   }
 
   // ---- A list on its own page (a row's More): search within (as you type), the sort, Material's Toggle view; its items as a
-  // grid (songs: a list). Its name and count are in the bar's title.
+  // grid (songs: a list). Its name and count are in Material's toolbar.
   var SORTN = { tidal: "TIDAL's order", alpha: 'Alphabetically', artist: 'By artist and album' };
   var CUR = null;   // the list on view: { d, sorts, songs }
   function listSorts(l) { return l.kind === 'album' || l.kind === 'track' ? ['tidal', 'alpha', 'artist'] : ['tidal', 'alpha']; }
@@ -924,24 +831,15 @@
       return '<div class="xbody">' + xbody() + '</div>';
     });
   }
-  // The tools of a list, an album or an artist: the ⋮ that holds them, and the field its Search within opens.
-  function withinHtml() {
-    return '<label class="qfield within">' + svgi('text-search') + '<input type="search" placeholder="' + esc(tr('Search within')) + '" aria-label="' + esc(tr('Search within')) + '" value="' + esc(S.q) + '">' +
-      '<button class="ib wclr" type="button" aria-label="' + esc(tr('Clear')) + '"' + (S.q ? '' : ' hidden') + '>' + mi('close') + '</button></label>';
-  }
-  function toolsHtml() { return CUR || S.page === 'release' || S.page === 'artist' ? withinHtml() + xmoreBtn() : ''; }
-  function xmoreBtn() {
-    return '<button class="pick ib xmore" type="button" aria-haspopup="menu" aria-expanded="false"' + named(tr('More')) + '>' + mi('more_vert') + '</button>';
-  }
+  // Search within is there for a list, an album and an artist.
+  function canSearch() { return !!CUR || S.page === 'release' || S.page === 'artist'; }
   // Material's grid or list for the list on view: its own setting for the step (browseHandleListResponse sets it, per list
-  // with "grid per view", else one for all), changed as its Toggle view changes it (changeLayout's setting; its list
-  // under the page is not redrawn).
+  // with "grid per view", else one for all), changed by its Toggle view (changeLayout).
   function gridOn() { return !!view.grid.use; }
   function setGrid(on) {
-    view.grid.use = on;
-    if (store.state.gridPerView) { setUseGrid(gridCommand(view), on, view.current); } else { setLocalStorageVal('grid', on); }
+    view.changeLayout(on);
     redrawX();
-    body().scrollTop = 0;
+    scroller().scrollTop = 0;   // to the top, as changeLayout does with Material's own list
   }
   function sorted(list) {
     var by = {
@@ -967,20 +865,14 @@
     if (!b || !CUR) { return; }
     REG = [];   // every row of a list is in its body: the ones before go
     fill(b, xbody());
-    markClear();
   }
   // the words of search within changed: a list, an album's tracks, or an artist's rows
   function qChanged() {
+    wField().parentNode.querySelector('.clr').hidden = !S.q;   // its ✕: there while it holds words
     if (S.page !== 'release' && S.page !== 'artist') { redrawX(); return; }
-    markClear();
     if (S.info) { toggleInfo(); return; }
     if (S.page === 'artist') { artFilter(); return; }
     fill(R.querySelector('.qmain .rlist'), relMain());
-  }
-  // Search within's ✕: there while it holds words.
-  function markClear() {
-    var c = R.querySelector('.wclr');
-    if (c) { c.hidden = !S.q; }
   }
   // ---- The release view: an album opened from a tile: the cover and its facts, Material's pills (Play, Shuffle, Append, Next)
   // under the cover, the tracks; the ⓘ after the pills (its review) swaps the tracks for it. Wide (a
@@ -991,7 +883,7 @@
   function openExplore(it, ev) { openList({ addr: it.addr, page: it.kind === 'genre' ? 'menu' : 'list', title: it.title, kind: 'pl', of: S.tab }, ev); }
   // A list opened on its own page, in the sort kept for it, an artist's on the words searched within.
   function openList(l, ev) { tap(l.addr, { page: l.page, list: l, sort: keptSort(l), q: S.page === 'artist' && !S.info ? S.q : '' }, ev); }
-  // An album's title in the bar is the section it was opened from (its row's name, a list's, the artist's latest release)
+  // An album's title in Material's toolbar is the section it was opened from (its row's name, a list's, the artist's latest release)
   function openRelease(it, from, ev) { tap(it.addr, { page: 'release', rel: { it: it, from: from } }, ev); }
   function sectionOf(el) {
     var g = el.closest('.panel') && el.closest('.panel').querySelector('.ghdr .gt'), l = el.closest('.rlatest');
@@ -1047,24 +939,24 @@
   // Close at its foot.
   function infoName() { return S.page === 'artist' ? tr('Biography') : tr('Review'); }
   function infoBtn() {
-    return '<button class="pill rinfo-btn" type="button" aria-pressed="' + S.info + '"' + named(infoName()) + '>' + mi('info_outline') + '</button>';
+    return '<button class="qpill rinfo-btn" type="button" aria-pressed="' + S.info + '"' + named(infoName()) + '>' + mi('info_outline') + '</button>';
   }
   function titleHtml(it) {
     return '<div class="rtl" data-r="' + (REG.push(it) - 1) + '"><h2 class="rt">' + esc(it.title) + '</h2>' + menuBtn(it) + '</div>';
   }
   function infoHtml() {
-    return '<section class="panel rbio">' + head(infoName(), 0, null, S.page === 'artist' ? 'person' : 'rate_review') + '<div class="rtext">' +
+    return '<section class="panel rbio">' + head(infoName(), 0, null, S.page === 'artist' ? 'person' : 'rate_review') + '<div class="rtext selectable">' +
       (S.text || tr('Empty')).split(/\n+/).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') + '</div></section>' +
       '<div class="rclose">' + pillHtml('data-rclose="1"', mi('close'), 'Close') + '</div>';
   }
   // The cover (or photo), the pills, the facts at one side; the lists at the other
   function viewHtml(cls, it, pills, facts, main) {
     return '<div class="rel' + cls + '"><div class="rside">' +
-        '<div class="rcov">' + picHtml(it) + it.hires + '</div>' +
+        '<div class="rcov">' + picHtml(it, false, bigPic(it.image)) + it.hires + '</div>' +
         '<div class="rbar">' + pills + infoBtn() + '</div>' +
         '<div class="rinfo">' + facts + '</div>' +
       '</div>' +
-      '<div class="rmain"><div class="rlist' + (S.info && cls ? ' bio' : '') + '">' + main + '</div></div></div>';
+      '<div class="rmain"><div class="rlist grid-scroll">' + main + '</div></div></div>';
   }
   function relHtml() { return viewHtml('', REL.it, playPills(REL.it.addr.mat), relFacts(S.facts), relMain()); }
   // An album's links, each a pill with its icon (cls: what a tap opens), off until its address is read
@@ -1100,8 +992,9 @@
   function sizeRel() {
     var rel = R && R.querySelector('.qmain .rel');
     if (!rel) { return; }
-    // (rounded down: clientHeight can round up, and the page would get a scroll bar beside the list's)
-    var side = rel.querySelector('.rside'), H = Math.floor(body().getBoundingClientRect().height), W = R.clientWidth, wide = R.classList.contains('wide');
+    // Measured as laid out, not as shown: Material shows the page scaled while it grows from a cover on its Home.
+    // (H rounded down: clientHeight can round up, and the page would get a scroll bar beside the list's)
+    var side = rel.querySelector('.rside'), H = Math.floor(parseFloat(getComputedStyle(body()).height)), W = R.clientWidth, wide = R.classList.contains('wide');
     if (!wide) {
       if (uprightAt.w !== W || H > uprightAt.h) { uprightAt = { w: W, h: H }; }
       H = uprightAt.h;
@@ -1117,21 +1010,13 @@
     // the width of a full row of pills (Play, Shuffle where Material's setting has it, Append, Next, the info button),
     // whichever of them this page has. how: '' with their words, ' tight' closer in, ' ic' as icons (page.css .rbar)
     var pillsWidth = function (how) {
-      var all = document.createElement('div');
-      all.className = 'rbar rfull' + how;
-      all.innerHTML = playPills({ menu: [PLAY_ACTION, INSERT_ACTION, PLAY_SHUFFLE_ACTION] }) + infoBtn();
-      side.appendChild(all);
-      var n = all.offsetWidth;
+      var all = make('rbar rfull' + how, side, playPills({ menu: [PLAY_ACTION, INSERT_ACTION, PLAY_SHUFFLE_ACTION] }) + infoBtn()), n = all.offsetWidth;
       all.remove();
       return n;
     };
     // the height of what stands under an artist's pills: the latest release and its heading
     var artistFoot = function () {
-      var f = document.createElement('div');
-      f.className = 'rinfo rfull';
-      f.innerHTML = '<div class="rlatest"><div class="rlab">A</div><div class="gi"></div></div>';
-      side.appendChild(f);
-      var n = f.offsetHeight + 8;   // (its margin, as page.css .rinfo)
+      var f = make('rinfo rfull', side, '<div class="rlatest"><div class="rlab">A</div><div class="gi"></div></div>'), n = f.offsetHeight + 8;   // (its margin, as page.css .rinfo)
       f.remove();
       return n;
     };
@@ -1169,14 +1054,13 @@
     bar.classList.remove('tight', 'ic');
     ['tight', 'ic'].forEach(function (c) { if (bar.scrollWidth > bar.clientWidth + 1) { bar.classList.remove('tight'); bar.classList.add(c); } });
     // Wide, the side taller than the window: the whole page scrolls as one (page.css .short), one scroll bar
-    R.classList.toggle('short', wide && !!last && last.getBoundingClientRect().bottom - rel.getBoundingClientRect().top > H - 8);
-    R.classList.toggle('low', H < 324 + t.h);   // too low for the biography's own box over Close and Similar Artists, a row of tiles (page.css .low)
+    var foot = function (e) { return last.offsetTop + last.offsetHeight - e.offsetTop; };   // the side's foot, from the top of e
+    R.classList.toggle('short', wide && !!last && foot(rel) > H - 8);
     // Wide: the list ends on the track row level with the foot of the facts (an artist's lists: at the page's foot).
     var list = rel.querySelector('.rlist');
     if (art) { R.style.setProperty('--rlh', 'none'); return; }
     if (!wide || !last) { return; }
-    var lr = last.getBoundingClientRect();
-    R.style.setProperty('--rlh', (Math.floor((lr.bottom - 12 - list.getBoundingClientRect().top) / ROW) + 1) * ROW + 'px');
+    R.style.setProperty('--rlh', (Math.floor((foot(list) - 12) / ROW) + 1) * ROW + 'px');
   }
   var ROW = 47, REL_FACTS = 218, BAR_GAP = 8;   // BAR_GAP: page.css .rside > .rbar margin-top
   // ⓘ: the review (an artist's biography) in the lists' place, brought into view; Close puts the page back where it was.
@@ -1188,7 +1072,6 @@
     if (on) { infoAt = { page: body().scrollTop, list: m.scrollTop }; }
     fill(m, art ? artMain() : relMain());
     m.scrollTop = 0;
-    m.classList.toggle('bio', art && on);
     if (on) {
       // its head at the top of the page's frame; wide, where it is already, nothing moves
       body().scrollTop += m.getBoundingClientRect().top - body().getBoundingClientRect().top - 8;
@@ -1214,7 +1097,7 @@
         var latest = d.items[0];
         ART = rows;
         return viewHtml(' art', it, playPills(at(rows[0]).mat),
-          (latest ? '<div class="rlatest"><div class="rlab">' + esc(tr('Latest release')) + '</div>' + tileHtml(latest) + '</div>' : ''), artMain());
+          (latest ? '<div class="rlatest"><div class="rlab">' + esc(tr('Latest release')) + '</div>' + tileHtml(Object.assign({}, latest, { image: bigPic(latest.image) })) + '</div>' : ''), artMain());
       });
     });
   }
@@ -1241,23 +1124,23 @@
     reading({ id: view.current.id }, items('tidalbrowser', ['artist:' + id], '', 1), function (r) { openArtist(tile(r.rows[0]), ev); });
   }
 
-  function stepName(s) { return s.page === 'search' ? s.search : s.page === 'list' || s.page === 'menu' ? s.list.title : s.page === 'release' ? s.rel.from : s.page === 'artist' ? s.art.it.title : TITLE; }
+  function stepName(s) { return s.page === 'search' ? s.search : s.page === 'list' || s.page === 'menu' ? s.list.title : s.page === 'release' ? s.rel.from : s.page === 'artist' ? s.art.it.title : tr(TABS.filter(function (x) { return x[0] === s.tab; })[0][1]); }
 
   // ------------------------------------------------------------------ the page's choosers
   // The choosers: a button showing what is chosen; it opens a list of every choice, the current one ticked
   // (which there are: showChooser).
-  function menuEl() { return R.querySelector('.qmenu'); }
   function placeList(btn, right) {
-    var m = menuEl(), r = btn.getBoundingClientRect(), w = m.offsetWidth;
-    m.style.top = Math.round(r.bottom + 4) + 'px';
-    m.style.left = Math.round(Math.max(8, Math.min(right ? r.right - w : r.left, rightEdge() - w - 8))) + 'px';
-    m.style.maxHeight = Math.max(160, Math.min(440, innerHeight - r.bottom - 16)) + 'px';
-    btn.setAttribute('aria-expanded', 'true');
-    var on = m.querySelector('[aria-selected="true"]');
-    m.scrollTop = on ? on.offsetTop - m.clientHeight / 2 + on.offsetHeight / 2 : 0;
+    var r = btn.getBoundingClientRect(), w = MENU.offsetWidth;
+    MENU.style.left = Math.round(Math.max(8, Math.min(right ? r.right - w : r.left, innerWidth - w - 8))) + 'px';
+    MENU.style.maxHeight = Math.max(160, Math.min(440, innerHeight - r.bottom - 16)) + 'px';
+    // no room under the button: moved up to stay in the window, as Material's menus (Vuetify's calcYOverflow)
+    MENU.style.top = Math.round(Math.min(r.bottom + 4, innerHeight - MENU.offsetHeight - 12)) + 'px';
+    if (btn.matches('.pick')) { btn.setAttribute('aria-expanded', 'true'); }
+    var on = MENU.querySelector('[aria-selected="true"]');
+    MENU.scrollTop = on ? on.offsetTop - MENU.clientHeight / 2 + on.offsetHeight / 2 : 0;
   }
   function optHtml(i, name, on) {
-    return '<div class="mitem" role="option" tabindex="-1" data-i="' + i + '" aria-selected="' + on + '"><span class="mi chk">check</span><span class="mt2">' + esc(name) + '</span></div>';
+    return '<div class="mitem" role="option" tabindex="-1" data-i="' + i + '" aria-selected="' + on + '"><i class="material-icons chk">check</i><span class="mt2">' + esc(name) + '</span></div>';
   }
   // A step's tools in Material's ⋮: search within; a list's sort and view; last, an album's or an artist's TIDAL favourites
   // (STEPFAV: its row, read before the menu opens).
@@ -1266,45 +1149,39 @@
     var it = function (i, icon, name, sub) {
       return '<div class="mitem xitem" role="menuitem" tabindex="-1" data-i="' + i + '">' + icon + '<span class="mt2">' + esc(name) + '</span>' + (sub ? '<span class="xsub">' + esc(sub) + '</span>' : '') + '</div>';
     };
-    return it(0, svgi('text-search'), tr('Search within'), S.q) +
+    return it(0, svg('text-search'), tr('Search within'), S.q) +
       (CUR ? it(1, mi('sort'), tr('Sort'), tr(SORTN[S.sort])) : '') +
-      (CUR && !CUR.songs ? it(2, svgi(gridOn() ? 'list' : 'grid'), tr('Toggle view')) : '') +
-      (STEPFAV ? it(3, mi(STEPFAV.icon), STEPFAV.title) : '');
+      (CUR && !CUR.songs ? it(2, svg(gridOn() ? 'list' : 'grid'), tr('Toggle view')) : '') +
+      (STEPFAV ? it(3, mi('favorite'), STEPFAV.title) : '');
   }
-  function pickMore(i, at) {
+  function pickMore(i) {
     closeChooser();
     if (i === 0) { openWithin(); }
-    if (i === 1) { showChooser('s', CUR.sorts.map(function (k, n) { return optHtml(n, tr(SORTN[k]), k === S.sort); }).join(''), at, true); }
+    if (i === 1) { showChooser('s', CUR.sorts.map(function (k, n) { return optHtml(n, tr(SORTN[k]), k === S.sort); }).join(''), moreBtn(), true); }
     if (i === 2) { setGrid(!gridOn()); }
-    if (i === 3) { view.doTextClick(STEPFAV.row); }
+    if (i === 3) { view.doTextClick(STEPFAV); }
   }
-  function openMenu(btn) {
-    if (btn.classList.contains('xmore')) {
-      var of = S.page === 'artist' ? S.art.it : S.page === 'release' ? S.rel.it : null;
-      var open = function (row) { STEPFAV = row && favAct(row); showChooser('x', moreHtml(), R.querySelector('.xmore'), true); };
-      if (of && canFav(of.addr.mat)) { reading({ id: view.current.id }, favRow(of.addr.mat), open); } else { open(null); }
-      return;
-    }
-    showChooser('p', PARTS.map(function (x, i) { return optHtml(i, tr(x[1]), x[0] === S.part); }).join(''), btn, false);
+  function openMore() {
+    var of = S.page === 'artist' ? S.art.it : S.page === 'release' ? S.rel.it : null;
+    var open = function (row) { STEPFAV = row; showChooser('x', moreHtml(), moreBtn(), true); };
+    if (of && canFav(of.addr.mat)) { reading({ id: view.current.id }, favRow(of.addr.mat), open); } else { open(null); }
   }
   // A chooser shown (mode: p Home's part, x the ⋮, s sort), one of Material's menus while it shows (menuShown).
   function showChooser(mode, html, btn, right) {
-    var m = menuEl();
-    m.setAttribute('data-mode', mode);
-    m.innerHTML = html;
-    paintSvgs(m);
-    m.hidden = false;
+    MENU.setAttribute('data-mode', mode);
+    MENU.innerHTML = html;
+    MENU.hidden = false;
     menuShown(mode, true);
     placeList(btn, right);
   }
   function closeChooser() {
-    var m = menuEl();
-    if (!m.hidden) { m.hidden = true; menuShown(m.getAttribute('data-mode'), false); }
+    if (!R) { return; }
+    if (!MENU.hidden) { MENU.hidden = true; menuShown(MENU.getAttribute('data-mode'), false); }
     R.querySelectorAll('.pick[aria-expanded="true"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
   }
   // The page's menus are Material's menus while they show (store.js menuVisible, as each of Material's own menus tells it,
   // under a name of its own): in its visibleMenus, so Material's own taps, Back and Home leave the step be while one shows
-  // (browseClick, backBtnPressed, homeBtnPressed), as do the page's bar's (browseHeaderAction's: menuOpen); Esc and a
+  // (browseClick, backBtnPressed, homeBtnPressed), as do the page's own (menuOpen); Esc and a
   // phone's back close it (main.js handleEsc: closeMenu); a tap outside closes it (outside).
   function menuShown(name, on) { store.commit('menuVisible', { name: 'tidalbrowser-' + name, shown: on }); }
   function menuOpen() { return store.state.visibleMenus.size > 0; }
@@ -1313,8 +1190,8 @@
   // no pointer, is left alone (Vuetify's own rule).
   function outside(e) {
     if (!R || ('isTrusted' in e && !e.isTrusted) || ('pointerType' in e && !e.pointerType)) { return; }
-    var path = e.composedPath(), m = menuEl(), mode = !m.hidden && path.indexOf(m) < 0 ? m.getAttribute('data-mode') : null;
-    if (mode) { setTimeout(function () { if (R && !menuEl().hidden && menuEl().getAttribute('data-mode') === mode) { closeChooser(); } }, 0); }
+    var path = e.composedPath(), mode = !MENU.hidden && path.indexOf(MENU) < 0 ? MENU.getAttribute('data-mode') : null;
+    if (mode) { setTimeout(function () { if (R && !MENU.hidden && MENU.getAttribute('data-mode') === mode) { closeChooser(); } }, 0); }
   }
   // The step on view changed (a tab, a part) by Material's refreshList(false): no Back is
   // added. The step and its command change with the answer (changed), as Material's do (browseHandleListResponse).
@@ -1341,38 +1218,42 @@
     redrawX();
     body().scrollTop = 0;
   }
+  // The two fields in Material's toolbar, TIDAL's search and search within (their inputs): each shows while it is open.
+  // To Material an open one is its own search within its list (its searchActive, 2).
+  function qField() { return BAR.querySelector('.qsearch input'); }
+  function wField() { return BAR.querySelector('.within input'); }
+  function isOpen(f) { return !f.parentNode.hidden; }
+  function openField(f, on) {
+    f.parentNode.hidden = !on;
+    BAR.classList.toggle('open', on);
+    if (on) { view.searchActive = 2; f.focus(); return; }
+    f.blur();
+    if (view.searchActive === 2) { view.searchActive = 0; }
+  }
   // Search within's field closed (the ⋮ in the active colour while it holds words).
   function closeWithin(force) {
-    var w = R.querySelector('.within.open');
-    if (!w || (!force && R.getRootNode().activeElement === w.querySelector('input'))) { return; }
-    w.classList.remove('open');
+    var w = wField();
+    if (!isOpen(w) || (!force && document.activeElement === w)) { return; }
+    openField(w, false);
     markMore();
-    markClear();
-  }
-  // Back with one of the page's fields open (as Material's Back with its search within open: browseGoBack): the field
-  // closes, and that is all.
-  function closeField() {
-    var w = R.querySelector('.within.open'), qs = R.querySelector('.qsearch.open');
-    if (w) { w.querySelector('input').blur(); closeWithin(true); return true; }
-    if (qs) { qs.querySelector('input').blur(); openSearch(false); return true; }
-    return false;
   }
   // The ⋮'s Search within, and Material's search-within key: the page's search within where the step has one, else TIDAL's
   // search; with TIDAL's search open, that search (Material's: a search open is the one its key goes to)
   function openWithin() {
-    var w = R.querySelector('.within');
-    if (w && !R.querySelector('.qsearch.open')) { w.classList.add('open'); w.querySelector('.wclr').hidden = false; w.querySelector('input').focus(); } else { openSearch(true); }
+    var w = wField();
+    if (!canSearch() || isOpen(qField())) { openSearch(true); return; }
+    w.parentNode.querySelector('.clr').hidden = false;
+    openField(w, true);
   }
-  // TIDAL's search field opened (on) or closed.
+  // TIDAL's search field opened (on), or closed: its words go then, as with Material's own search within its list.
   function openSearch(on) {
-    R.querySelector('.qsearch').classList.toggle('open', on);
-    if (on) { R.querySelector('.qsearch input').focus(); }
+    var q = qField();
+    if (on) { openField(q, true); } else if (isOpen(q)) { openField(q, false); q.value = ''; }
   }
   // A typed search: Material's entry on the plugin's Search row (read from its top menu).
   function search(term) {
     term = term.trim();
     if (!term) { return; }
-    R.querySelector('.qsearch input').blur();
     reading(view.current, items('tidal', []), function (r) {
       var row = r.rows.filter(function (x) { return x.type === 'search'; })[0];
       if (!row) { bus.$emit('showError', undefined, r.window.textarea); return; }   // TIDAL's own word for it (not signed in)
@@ -1381,25 +1262,11 @@
       view.entry(item, term);
     });
   }
-  // The ⋮ in the active colour while a search within is on.
-  function markMore() {
-    var xm = R.querySelector('.qxt .xmore');
-    if (xm) { xm.classList.toggle('on', !!S.q); }
-  }
 
-  // Material's svg icons in the text colour (a mask over currentColor, so every theme).
-  function paintSvgs(root) {
-    root.querySelectorAll('.svgi[data-svg]').forEach(function (e) {
-      var u = 'url(/material/svg/' + e.getAttribute('data-svg') + '?c=000)';
-      e.style.webkitMaskImage = u;
-      e.style.maskImage = u;
-    });
-  }
-
-  // ------------------------------------------------------------------ the page's events (all on its root)
+  // ------------------------------------------------------------------ the page's events
   function itemAt(el) { var r = el && REG[Number(el.getAttribute('data-r'))]; return r ? r.addr : null; }
   function bind() {
-    R.addEventListener('click', click);
+    [R, BAR, MENU].forEach(function (e) { e.addEventListener('click', click); });
     // Material's item menu on a right click (its contextMenu: off a mobile only), as on its own rows; else its ⋮
     R.addEventListener('contextmenu', function (e) {
       var t = e.target.closest('.gi[data-r], .trk[data-r]');
@@ -1407,41 +1274,44 @@
       e.preventDefault();
       if (!IS_MOBILE) { itemMenu(itemAt(t), e); }
     });
-    R.addEventListener('input', function (e) {
-      if (e.target.closest('.within')) { S.q = e.target.value; qChanged(); }
+    BAR.addEventListener('input', function (e) {
+      if (e.target === wField()) { S.q = e.target.value; qChanged(); }
     });
-    // Enter in a field acts as it is let go (Material's fields: keyup.enter), if it was pressed there too: a button's Enter that
-    // opens a field is let go in it. Keys typed in a field stay in it: Material's jump to a letter (browseHandleKey) skips its
-    // own fields but can't see into the page. Esc goes on to Material.
-    var pressed = null;   // where Enter was pressed
-    R.addEventListener('keydown', function (e) { if (e.key === 'Enter') { pressed = e.target; } });
-    R.addEventListener('keyup', function (e) {
-      if (!e.target.matches('input') || e.key === 'Escape') { return; }
-      e.stopPropagation();
-      if (e.key !== 'Enter' || pressed !== e.target) { return; }
-      if (e.target.matches('.qsearch input')) { search(e.target.value); } else { e.target.blur(); closeWithin(true); }
+    // (Esc in a field is Material's: its keyup, handleEsc, then its Back, which closes the field: searchActive above)
+    BAR.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && e.target === qField()) { e.preventDefault(); search(e.target.value); }
+      if (e.key === 'Enter' && e.target === wField()) { closeWithin(true); }
     });
-    R.querySelector('.qb').addEventListener('scroll', closeChooser, { passive: true });
-    // Material's scroll bar on a phone or a tablet: shown while the list is touched or scrolls (its mobile-scroll.js)
-    msRegister(view, R.querySelector('.qb'));
-    R.querySelector('.qb').addEventListener('scroll', function (e) { if (!e.target.matches('.scroller')) { msHandleScrollEvent(view); } }, { passive: true, capture: true });
-    // A swipe on an image row, or on any tile on a phone, changes no page and opens no queue (Material's touchStart and swipe, which can't see into the page)
-    R.addEventListener('touchend', function (e) { if (e.target.closest(store.state.desktopLayout ? '.scroller' : '.gi, .scroller')) { view.$root.touch = undefined; } });
+    // As the page scrolls (not a row of covers, sideways): its chooser closes, and Material does as for its own list (its
+    // handleScroll: its item menu closes, its scroll bar shows on a phone or a tablet, as while the page is touched: msRegister)
+    msRegister(view, body());
+    body().addEventListener('scroll', function (e) { if (!e.target.matches('.scroller')) { closeChooser(); view.handleScroll(); } }, { passive: true, capture: true });
+    // A swipe on a row of covers, or on any tile, changes no page and opens no queue, as on Material's own tiles
+    R.addEventListener('touchend', function (e) { if (e.target.closest('.gi, .scroller')) { view.$root.touch = undefined; } });
   }
-  // Each tap is Material's own (its click, itemAction or itemMenu, with their checks); the page's own choosers and fields act
-  // at once. The bar's buttons, as Material's toolbar actions (browseHeaderAction), leave the step be while a menu is open
-  // (menuOpen; the tap closes the menu: outside).
+  // Each tap is Material's own (its click, itemAction or itemMenu, with their checks), or a step of Material's; the page's
+  // own choosers and fields act at once, and leave the step be while a menu is open (menuOpen; the tap closes the menu: outside).
   function click(e) {
     var t = e.target;
-    if (t.closest('.qback')) { return; }   // Material's own back button (build)
-    if (t.closest('.qhome')) { view.homeBtnPressed(); return; }
-    if (t.closest('.qtt')) { if (!menuOpen()) { closeField(); view.showHistory(e); } return; }   // Material's title: its list of steps
-    if (t.closest('.qsopen')) { if (!menuOpen()) { openSearch(true); } return; }
     if (!t.closest('.within')) { closeWithin(); }
-    var inp = R.querySelector('.qsearch input');
-    if (!t.closest('.qsearch') && !inp.value) { openSearch(false); }
-    // TIDAL's search's ✕: clears it and keeps the cursor in it (Material's clearable field); empty: closes it
-    if (t.closest('.qsearch .clr')) { e.preventDefault(); if (inp.value) { inp.value = ''; inp.focus(); } else { openSearch(false); } return; }
+    if (!t.closest('.qsearch') && !qField().value) { openSearch(false); }
+    // A field's ✕: clears it and keeps the cursor in it (Material's clearable field); an empty field: closes it
+    var clr = t.closest('.clr');
+    if (clr && clr.closest('.within')) {
+      e.preventDefault();
+      if (!S.q) { closeWithin(true); return; }
+      S.q = wField().value = '';
+      qChanged();
+      wField().focus();
+      return;
+    }
+    if (clr) {
+      var q = qField();
+      if (!q.value) { openSearch(false); return; }
+      q.value = '';
+      q.focus();
+      return;
+    }
     var tab = t.closest('.qtab');
     if (tab) {
       var to = tab.getAttribute('data-tab');
@@ -1450,8 +1320,6 @@
     }
     var more = t.closest('.more[data-more]');
     if (more) { openList(MORE[Number(more.getAttribute('data-more'))], e); return; }
-    if (t.closest('.wclr') && !S.q) { e.preventDefault(); closeWithin(true); return; }
-    if (t.closest('.wclr')) { e.preventDefault(); S.q = ''; R.querySelector('.within input').value = ''; qChanged(); R.querySelector('.within input').focus(); return; }
     var tm = t.closest('.tmenu');
     if (tm) { e.stopPropagation(); itemMenu(itemAt(tm.closest('[data-r]')), e); return; }
     var ha = t.closest('[data-act]');
@@ -1476,11 +1344,11 @@
       return;
     }
     var pk = t.closest('.pick');
-    if (pk) { if (!menuOpen()) { openMenu(pk); } return; }
+    if (pk) { if (!menuOpen()) { showChooser('p', PARTS.map(function (x, i) { return optHtml(i, tr(x[1]), x[0] === S.part); }).join(''), pk, false); } return; }
     var opt = t.closest('.mitem');
     if (opt) {
-      var mode = menuEl().getAttribute('data-mode'), i = Number(opt.getAttribute('data-i'));
-      if (mode === 'x') { pickMore(i, R.querySelector('.xmore')); } else if (mode === 's') { pickSort(i); } else { closeChooser(); if (PARTS[i][0] !== S.part) { change({ part: PARTS[i][0] }); } }
+      var mode = MENU.getAttribute('data-mode'), i = Number(opt.getAttribute('data-i'));
+      if (mode === 'x') { pickMore(i); } else if (mode === 's') { pickSort(i); } else { closeChooser(); if (PARTS[i][0] !== S.part) { change({ part: PARTS[i][0] }); } }
     }
   }
 
@@ -1491,7 +1359,6 @@
   function render(scrollTo) {
     if (!R) { return; }
     var my = ++seq, page = S.page, main = R.querySelector('.qmain');
-    layout(true);
     R.removeAttribute('data-ready');
     closeChooser();
     if (page !== 'list') { CUR = null; }
@@ -1506,15 +1373,19 @@
       frame(page);
       main.innerHTML = loading();
     }
-    // TIDAL's search closed, with a search's own words in it: once a step, so words typed while its rows come in stay
-    if (DRAWN !== S) { R.querySelector('.qsearch input').value = page === 'search' ? S.search : ''; openSearch(false); }
+    layout(true);   // (after the step before is gone: nothing of it is measured)
+    // the fields closed once a step: one opened while its rows come in stays open
+    if (DRAWN !== S) {
+      openSearch(false);
+      closeWithin(true);
+      wField().value = S.q;
+    }
     DRAWN = S;
     var draw = { home: home, explore: explore, coll: collection, menu: menuPage, list: listPage, search: searchPage, release: release, artist: artistPage }[page];
     (S.own && !S.raw ? Promise.reject(new Error(tr('Empty'))) : draw()).then(function (html) {
       if (my !== seq || !R) { return; }
       frame(page);
       main.innerHTML = html;
-      paintSvgs(main);
       sizeRel();
       if (document.fonts) { document.fonts.ready.then(function () { if (my === seq) { sizeRel(); } }); }
       body().scrollTop = 0;   // (a wide album's or artist's own list scrolls: the page behind it from its top)
@@ -1529,24 +1400,20 @@
       R.setAttribute('data-ready', '1');
     });
   }
-  // The page's bar for a step: its tab on, Home's part in its chooser (on Home alone), its title; a list, a search,
-  // an album, an artist: no logo or bar, its tools in the top row's ⋮.
+  // What stands round a step's rows: the logo, Home's part (on Home alone) and the tabs, or none of them (a list, an album, an
+  // artist, a search); Material's toolbar.
   function frame(page) {
-    homeBtn();
-    var sub = page !== S.tab, xt = R.querySelector('.qxt');
-    R.classList.toggle('sub', sub);
+    R.classList.toggle('sub', page !== S.tab);
     R.classList.toggle('relview', page === 'release' || page === 'artist');
-    xt.innerHTML = sub ? toolsHtml() : '';
-    paintSvgs(xt);
-    markMore();
+    R.querySelector('.qfilter').hidden = page !== 'home';
+    R.querySelector('.gpick .pt').textContent = tr(PARTS.filter(function (x) { return x[0] === S.part; })[0][1]);
     R.querySelectorAll('.qtab').forEach(function (b) {
       var on = b.getAttribute('data-tab') === S.tab;
       b.classList.toggle('on', on);
       b.setAttribute('aria-selected', String(on));
     });
-    R.querySelector('.qfilter').hidden = page !== 'home';
-    R.querySelector('.gpick .pt').textContent = tr(PARTS.filter(function (x) { return x[0] === S.part; })[0][1]);
-    R.querySelector('.qtt').innerHTML = '<span class="cur">' + esc(stepName(S)) + '</span>' + (sub && CUR ? '<span class="n">' + CUR.d.count + '</span>' : '');
+    bar();
+    markMore();
   }
   // New content put in a part of the page, its rows watched (settle).
   function fill(el, html) {

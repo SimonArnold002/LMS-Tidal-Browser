@@ -49,9 +49,10 @@ sub postinitPlugin {
 
 	return unless Slim::Utils::PluginManager->isEnabled('Plugins::MaterialSkin::Plugin');
 
-	# The page: loaded into Material's own page (a plain sub: called as a function). Material before 6.5.1 can't load it.
+	# The page and its look: loaded into Material's own page (plain subs: called as functions). Material before 6.5.1 can't load it.
 	return unless Plugins::MaterialSkin::Plugin->can('registerPluginJS');
 	Plugins::MaterialSkin::Plugin::registerPluginJS('plugins/TidalBrowser/html/page/page.js?r=' . $class->_pluginDataFor('version'));
+	Plugins::MaterialSkin::Plugin::registerPluginCSS('plugins/TidalBrowser/html/page/page.css?r=' . $class->_pluginDataFor('version'));
 
 	if ($tidal && Plugins::MaterialSkin::Plugin->can('registerHomeExtra')) {
 		eval {

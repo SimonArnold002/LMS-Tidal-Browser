@@ -3,7 +3,7 @@
     <title lang="EN">TIDAL Browser</title>
   </details>
   <plugins>
-    <plugin name="TidalBrowser" version="0.1.20" minTarget="7.9" maxTarget="*">
+    <plugin name="TidalBrowser" version="0.1.23" minTarget="7.9" maxTarget="*">
       <title lang="EN">TIDAL Browser</title>
       <desc lang="EN">Browse TIDAL as a page in Material Skin, using the TIDAL plugin for everything</desc>
       <category>musicservices</category>
@@ -14,7 +14,7 @@
       <!-- On EVERY zip rebuild: bump the version (install.xml + here) AND recompute
            this sha (shasum -a 1 TidalBrowser.zip) — a same-version/stale-sha zip
            won't reinstall. -->
-      <sha>18868197ae49b4234c35a3ca5c3c8c7d149e4d87</sha>
+      <sha>49007ee0359de60993dec6fc96050a3365b0688a</sha>
     </plugin>
   </plugins>
 </extensions>
