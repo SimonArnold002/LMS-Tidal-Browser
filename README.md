@@ -62,7 +62,7 @@ Play, append or play next from under the cover. The details show the format, Los
 
 The latest release, top tracks, albums, singles and EPs, with the biography and similar artists behind the info button. The ⋮ menu has search within and TIDAL favourites.
 
-<img src="docs/images/desktop-artist.jpg" width="408" alt="An artist page"> <img src="docs/images/desktop-biography.jpg" width="408" alt="The artist biography, with similar artists below it">
+<img src="docs/images/desktop-artist.jpg" width="408" alt="An artist page"> <img src="docs/images/desktop-biography.jpg" width="408" alt="The artist biography, at full length">
 
 ### Search
 
